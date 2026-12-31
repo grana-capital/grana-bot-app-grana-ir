@@ -107,7 +107,7 @@ const grava=async(b,nome,params)=>{if(await GB.fazer(b,nome,params,{indo:'Salvan
 const pag=GB.pagina({titulo:'Imposto de Renda Mensal', fonte:'taxes', largo:true, desenhar, contexto,
   depois:()=>{const e=$('#meses'); if(e&&rolou) [e.scrollLeft,e.scrollTop]=rolou; operacoes()},
   acoes:{
-    mes:(b,k)=>{mes=k; busca=''; filtro='all'; GB.ir('',{mes},{trocar:true}); pag.redesenhar(); GB.contexto(contexto(pag.dados))},
+    mes:(b,k)=>{mes=k; busca=''; filtro='all'; GB.ir('',{mes},{trocar:true}); pag.redesenhar()},
     filtro:(b,k)=>{filtro=k; document.querySelectorAll('[data-do=filtro]').forEach(x=>x.setAttribute('aria-pressed',x===b)); lista()},
     ops:()=>operacoes(), csv:()=>GB.baixar('operacoes-'+mes+'.csv',planilha()),
     pagar:async b=>{const k=mes; if(pag.dados.setup_incomplete) return ui.folha({titulo:'Configure sua carteira',texto:'Para gerar a cobrança certa, a sua carteira precisa estar configurada.',botoes:[fechar('Agora não'),principal('Configurar carteira','gb-ir','configurar')]});
