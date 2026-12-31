@@ -144,7 +144,7 @@ for route in (("POST", "/tax-return/pre-filled"), ("DELETE", "/tax-return/pre-fi
 print("4b) pagar, com cobrança inventada")
 posts = lambda: [c[1] for c in S.calls if c[0] == "POST" and c[1].startswith("/income-tax/charge")]
 n = len(posts())
-ok("forma não liberada nem sai", all(RPC["pay"]({"month": back(1), "method": k})["error"]["code"] == "method" for k in ("bank-slip", "x", None)) and len(posts()) == n)
+ok("forma não liberada nem sai", all(RPC["pay"]({"month": back(1), "method": k})["error"]["code"] == c for k, c in (("bank-slip", "method"), ("x", "method"), ("", "method"), (None, "missing"))) and len(posts()) == n)
 ok("cartão que não é da pessoa nem sai", all(RPC["pay"]({"month": back(1), "method": "credit-card", "card": k})["error"]["code"] == "card" for k in ("", "e" * 24)) and len(posts()) == n)
 o = RPC["payment_options"]({"month": back(1)})
 ok("formas com o valor de cada uma, e do cartão só marca e final", o["methods"] == ["pix", "credit-card"] and (o["value"], o["card_value"]) == (480, 494.4) and o["cards"] == [{"id": fake.CARD, "brand": "Visa", "last": "4242"}] and "20000-000" not in json.dumps(o), o)
@@ -247,7 +247,7 @@ print("etapa 1) B3 e configuração da carteira")
 CPF = "123.456.789-09"
 err = lambda r: r.get("error", {}).get("code")
 n = len(S.calls)
-ok("CPF torto nem sai", all(err(RPC["b3_check"]({"cpf": c})) == "cpf" for c in (None, "", "123", "11111111111", "12345678900")) and len(S.calls) == n)
+ok("CPF torto nem sai", all(err(RPC["b3_check"]({"cpf": c})) == "cpf" for c in ("", "123", "11111111111", "12345678900")) and err(RPC["b3_check"]({"cpf": None})) == "missing" and len(S.calls) == n)
 c = RPC["b3_check"]({"cpf": CPF})
 ok("pode seguir, e o site da B3 está no manifesto", c == {"eligible": True} and manifest["links"]["b3"].startswith("https://b3investidor.b2clogin.com/"))
 S.b3["eligible"] = False

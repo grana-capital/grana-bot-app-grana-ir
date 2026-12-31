@@ -42,15 +42,8 @@ WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|interme
          ("PATCH", rf"/notifications/{OID}/(?:read|unread)"), ("POST", r"/notifications/read-all"), ("DELETE", rf"/notifications/{OID}")]
 
 
-class IrError(Exception):
-    """code for the log and the bot; message for the person."""
-
-    def __init__(self, code: str, message: str):
-        super().__init__(code)
-        self.code, self.message = code, message
-
-    def view(self) -> dict:
-        return {"code": self.code, "message": self.message}
+class IrError(grana_kit.AppError):
+    """A refusal of this app or of Grana IR."""
 
 
 class Unreachable(IrError):

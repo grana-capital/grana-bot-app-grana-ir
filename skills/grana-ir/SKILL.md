@@ -1,6 +1,6 @@
 ---
 name: grana-ir
-description: Ler imposto mensal, carteira, proventos e declaração do Grana IR, na conta da própria pessoa.
+description: Use quando o usuário fala de imposto sobre investimentos, DARF, isenção dos 20 mil, carteira na B3, proventos ou declaração no Grana IR.
 ---
 
 # Grana IR
