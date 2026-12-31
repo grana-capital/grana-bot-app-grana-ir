@@ -8,8 +8,8 @@ description: Ler imposto mensal, carteira, proventos e declaração do Grana IR,
 Você lê e explica. Não paga DARF, não gera cobrança, não pede relatório da declaração e não marca DARF como pago.
 
 ## Ler
-- `ir_status` primeiro. Sem conta: mande abrir Apps → Grana IR e entrar com o e-mail e a senha de lá. Nunca peça nem aceite a
-  senha na conversa.
+- `ir_status` primeiro. Sem conta: mande abrir Apps → Grana IR e tocar em Conectar o Grana IR; a autorização é na tela do próprio
+  Grana IR. Nunca peça nem aceite a senha na conversa.
 - Imposto: `ir_tax_month`. Sem mês, mostra a situação de todos; com mês, o cálculo e as operações.
 - Carteira: `ir_portfolio`. Proventos: `ir_dividends`. Declaração: `ir_tax_return`.
 - `b3` diferente de `completed`, ou `b3_expired`: os dados da B3 não chegaram ou a permissão venceu. A pessoa resolve isso em

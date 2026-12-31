@@ -7,13 +7,14 @@ This repository is a Hermes plugin. Grana Bot clones it to `plugins/app-grana-ir
 
 ## Layout
 - `plugin.yaml`, `__init__.py`, `skills/` and the code: the plugin. `version` lives only in `plugin.yaml`.
-  - `ir_api.py`: login, session and the list of allowed calls. `ir_app.py`: what the pages and the bot read.
+  - `ir_api.py`: the list of allowed calls, made through Grana Bot. `ir_app.py`: what the pages and the bot read.
 - `grana_app/`: what is specific to Grana Bot. `app.json` (manifest), icons and `pages/`. The three pages repeat one `shared`
   block of style and script: change it in all of them.
 - `tests/`
 
 Structure and code are in English; everything the person reads, and the skills, are in Portuguese.
-The person's data never lives here: the session goes to `app-data/grana-ir/account/`, encrypted. The password is not kept.
+The person authorizes the access on Grana IR's own screen. Grana Bot keeps it, makes the calls and cancels it; this plugin never sees
+a password or a token. The addresses and the allowed routes are also in `catalogo.json`, in `grana-bot`: a new route goes in both.
 
 ## What it can change
 Only one thing: mark a DARF as already paid, or undo it, from the page and after the person confirms. The bot's tools only read.

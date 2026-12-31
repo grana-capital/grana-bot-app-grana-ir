@@ -3,7 +3,8 @@ import json
 import os
 import sys
 import tempfile
-import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -11,9 +12,32 @@ HOME = tempfile.mkdtemp(prefix="grana-ir-")
 os.environ["HERMES_HOME"] = HOME
 import fake  # noqa: E402
 S = fake.State()
-os.environ["GRANA_IR_API"] = URL = fake.serve(S)
+URL = fake.serve(S)
 import load  # noqa: E402
 P = load.plugin()
+ASKED = []
+
+
+def post(route, body, timeout=60):
+    """Grana Bot's side, reduced: it has the token and gives back only the answer."""
+    ASKED.append((route, body))
+    if ROUTER["down"]:
+        raise OSError("fora do ar")
+    if "estado" in body:
+        return 200, {"conectada": bool(S.token)}
+    if not S.token:
+        return 409, {"code": "not_connected"}
+    data = json.dumps(body["corpo"]).encode() if "corpo" in body else None
+    req = urllib.request.Request(URL + body["rota"], data=data, method=body["metodo"], headers={"Authorization": f"Bearer {S.token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return 200, {"http": r.status, "dados": json.loads(r.read() or b"{}")}
+    except urllib.error.HTTPError as e:
+        return 200, {"http": e.code, "dados": json.loads(e.read() or b"{}")}
+
+
+ROUTER = {"down": False}
+P.ir_api.grana_kit.post = post
 N = 0
 
 
@@ -42,19 +66,9 @@ ok("ferramentas iguais às do plugin.yaml", all(f"- {t}\n" in Path(load.ROOT, "p
 
 print("1) conta")
 ok("sem conta, a página recebe o aviso", RPC["taxes"]()["connected"] is False and not S.calls)
-ok("pede e-mail e senha", [f["type"] for f in RPC["grana.account"]()["fields"]] == ["email", "password"])
-enter = lambda e, p: RPC["grana.account_connect"]({"fields": {"email": e, "password": p}})
-ok("e-mail torto nem sai", enter("ana", "x")["field"] == "email" and not S.calls)
-ok("senha errada", enter("ana@exemplo.com", "errada").get("field") == "password")
-S.down.add("/api/v1/login")
-ok("fora do ar não culpa a senha", "field" not in enter("ana@exemplo.com", "senha-certa"))
-S.down.clear()
-ok("entra", enter(" ana@exemplo.com ", "senha-certa") == {"ok": True})
-ok("não se passa por navegador (sem Origin)", all("Origin" not in c[3] for c in S.calls))
-disk = b"".join(p.read_bytes() for p in Path(HOME).rglob("*") if p.is_file())
-ok("senha e token fora do disco em texto", b"senha-certa" not in disk and S.token.encode() not in disk)
-ok("arquivos só do dono", all(p.stat().st_mode & 0o077 == 0 for p in api.account.iterdir()))
-ok("a tela mostra o nome", "Ana Teste" in RPC["grana.account"]()["text"])
+ok("o bot também", TOOLS["ir_status"]()["connected"] is False and TOOLS["ir_tax_month"]()["connected"] is False)
+ok("o app não tem tela de conta nem pede senha", not [n for n in RPC if n.startswith("grana.")])
+S.token = "acesso-de-teste"
 
 print("2) imposto")
 t = RPC["taxes"]()
@@ -124,16 +138,12 @@ ok("um mês, com operações", len(TOOLS["ir_tax_month"](month=back(1))["operati
 ok("carteira sem os pontos do gráfico", "history" not in json.dumps(TOOLS["ir_portfolio"]()))
 ok("proventos e declaração", TOOLS["ir_dividends"]()["year"] == 900 and TOOLS["ir_tax_return"]()["credits"] == 1)
 
-print("6) sessão")
-s = api.session()
-api._save(s["t"], s["n"], s["e"])
-real = time.time
-P.ir_api.time.time = lambda: real() + 31 * 86400
-RPC["taxes"]()
-ok("renova uma vez por mês", S.n == 1 and api.session()["t"] == S.token)
-P.ir_api.time.time = real
-S.token = "outro"
-ok("acesso recusado desconecta e avisa", RPC["taxes"]()["connected"] is False and api.session() is None)
-enter("ana@exemplo.com", "senha-certa")
-ok("desconectar apaga tudo", RPC["grana.account_disconnect"]() == {"ok": True} and not api.account.exists())
+print("6) acesso")
+ROUTER["down"] = True
+ok("Grana Bot fora do ar não vira conta desconectada", RPC["taxes"]()["error"]["code"] == "unreachable" and TOOLS["ir_status"]()["error"]["code"] == "unreachable")
+ROUTER["down"] = False
+ok("todo pedido leva só app, rota e corpo", all(r == "apps_oauth" and set(b) <= {"app", "metodo", "rota", "corpo", "estado"} and b["app"] == manifest["id"] for r, b in ASKED))
+S.token = ""
+ok("acesso cancelado: a página pede para conectar", RPC["portfolio"]()["connected"] is False)
+ok("nada da conta fica no disco", not [p for p in Path(HOME).rglob("*") if p.is_file()])
 print(f"TUDO OK ({N})")

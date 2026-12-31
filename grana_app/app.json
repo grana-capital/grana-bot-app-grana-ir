@@ -4,7 +4,7 @@
  "category": "Finanças",
  "about": "As telas do Grana IR aqui dentro: carteira e proventos, imposto de renda mês a mês e a situação da sua declaração. Você também pode perguntar na conversa, por exemplo “quanto de imposto eu tenho este mês?”.",
  "access": [
-  "A sua conta do Grana IR. Você entra nesta tela com o mesmo e-mail e senha. A senha é usada só para entrar e não fica guardada. O acesso fica cifrado na máquina do seu Grana Smart e sai dela quando você desconecta ou remove o app.",
+  "A sua conta do Grana IR. Você autoriza na tela do próprio Grana IR, e a sua senha não passa por aqui. Desconectar ou remover o app também cancela o acesso lá.",
   "Sua carteira, seus proventos, o imposto calculado mês a mês e a situação da sua declaração."
  ],
  "limits": "Não gera cobrança, não paga DARF e não pede relatório da declaração: isso você faz no Grana IR. A única mudança que faz na sua conta é marcar ou desmarcar um DARF como já pago, quando você confirma na tela.",

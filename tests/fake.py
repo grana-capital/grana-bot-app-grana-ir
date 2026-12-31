@@ -1,8 +1,10 @@
 """A fake Grana IR with invented data, in the shape of the real answers. Nothing here belongs to a real person."""
 import datetime as dt
+import html
 import json
 import re
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
 
@@ -37,8 +39,8 @@ def event(symbol, result, **more):
 
 class State:
     def __init__(self):
-        self.calls, self.down, self.token, self.n = [], set(), "t0ken-de-teste", 0
-        self.password = "senha-certa"
+        self.calls, self.down, self.token, self.n = [], set(), "", 0
+        self.refresh, self.code = "", ""        # what the authorization gave to the app
         self.invoices = {"inv-paid": "paid", "inv-open": "pending"}
         self.months = {
             back(6): {"notAllowedCTAMessage": {"title": "Assine para ver este mês", "perks": ["Todos os meses liberados"]}},
@@ -86,24 +88,42 @@ def serve(state: State):
             self.end_headers()
             self.wfile.write(b)
 
+        def _page(self, text):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(text.encode())
+
         def _do(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(n) or b"null") if n else None
+            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            form = "urlencoded" in self.headers.get("Content-Type", "")
+            body = dict(urllib.parse.parse_qsl(raw.decode())) if form else json.loads(raw or b"null")
             s, call = state, (self.command, self.path)
             s.calls.append((*call, body, dict(self.headers)))
             if self.path in s.down:
                 return self._answer(503)
-            user = {"name": "Ana Teste", "email": "ana@exemplo.com"}
-            if call == ("POST", "/api/v1/login"):
-                if body["password"] != s.password:
-                    return self._answer(401, {"errors": {"user_authentication": ["inválido"]}})
-                return self._answer(200, {"auth_token": s.token, "user": user})
-            if self.headers.get("Authorization") != f"Bearer {s.token}":
-                return self._answer(401, {})
-            if call == ("POST", "/api/v1/refresh_token"):
+            if self.path.startswith("/autorizar?"):
+                q = dict(urllib.parse.parse_qsl(self.path.split("?", 1)[1]))
+                s.code = "codigo-1"
+                back_to = q["redirect_uri"] + "?" + urllib.parse.urlencode({"code": s.code, "state": q["state"]})
+                deny = q["redirect_uri"] + "?" + urllib.parse.urlencode({"error": "access_denied", "state": q["state"]})
+                return self._page(f"<h1>Autorizar?</h1><a id=sim href='{html.escape(back_to)}'>Autorizar</a> <a id=nao href='{html.escape(deny)}'>Recusar</a>")
+            if call == ("POST", "/api/oauth/token"):
+                if (body.get("client_id"), body.get("client_secret")) != ("app-de-teste", "segredo-do-app"):
+                    return self._answer(401, {"error": "invalid_client"})
+                first = body["grant_type"] == "authorization_code"
+                if not (s.code and body.get("code") == s.code) if first else not (s.refresh and body.get("refresh_token") == s.refresh):
+                    return self._answer(400, {"error": "invalid_grant"})
                 s.n += 1
-                s.token = f"t0ken-novo-{s.n}"
-                return self._answer(200, {"auth_token": s.token})
+                s.token, s.code = f"acesso-{s.n}", ""
+                s.refresh = s.refresh if not first else f"renovacao-{s.n}"
+                return self._answer(200, {"access_token": s.token, "token_type": "Bearer", "expires_in": 3600, "refresh_token": s.refresh})
+            if call == ("POST", "/api/oauth/revoke"):
+                if body.get("token") == s.refresh:
+                    s.refresh = s.token = ""
+                return self._answer(200)
+            if not s.token or self.headers.get("Authorization") != f"Bearer {s.token}":
+                return self._answer(401, {})
             if call == ("POST", "/invoice/list"):
                 return self._answer(200, [{"_id": i, "status": s.invoices[i]} for i in body["ids"]])
             if call == ("POST", "/income-tax/charge/informed-payment"):

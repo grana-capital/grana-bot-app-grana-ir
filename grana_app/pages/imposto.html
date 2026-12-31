@@ -48,7 +48,7 @@ const bloco=(t,p,b)=>'<section class="c"><h2>'+esc(t)+'</h2><p style="margin:8px
 const REDO='<button type="button" class="b" data-do="reler">Carregar novamente</button>';
 /* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
 function parada(d){
-  if(d.connected===false) return bloco('Conecte o seu Grana IR','Entre com o mesmo e-mail e senha do Grana IR em Apps → Grana IR.','<button type="button" class="b p" data-do="apps">Abrir Apps</button>');
+  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.','<button type="button" class="b p" data-do="apps">Abrir Apps</button>');
   if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Faça isso em '+SITE+' e volte aqui.',REDO);
   if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO);
   if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO);

@@ -1,17 +1,15 @@
-"""Grana IR app: the bot's tools, which only read, and RPC, which Grana Bot calls for the pages and the account."""
+"""Grana IR app: the bot's tools, which only read, and RPC, which Grana Bot calls for the pages.
+The account belongs to Grana Bot: it shows the authorization screen, keeps the access and cancels it."""
 import json
 import logging
-import os
 from pathlib import Path
 
-import grana_kit
-from .ir_api import API, Api, IrError, SessionExpired
+from .ir_api import Api, IrError, NotConnected
 from .ir_app import Ir, this_month
 
 logger = logging.getLogger(__name__)
 HERE = Path(__file__).parent
-APP = grana_kit.app(__file__)
-IR = Ir(Api(APP.data, os.environ.get("GRANA_IR_API", API)))
+IR = Ir(Api())
 SITE = "https://web.grana.capital"
 
 
@@ -19,65 +17,28 @@ def _safe(fn):
     """IrError becomes an answer that says what to do."""
     try:
         return fn()
-    except SessionExpired as e:
+    except NotConnected as e:
         return {"connected": False, "error": e.view()}
     except IrError as e:
         logger.info("grana_ir_error %s", e.code)
         return {"error": e.view()}
 
 
-# -- account: Grana Bot draws the fields and sends them straight here; the chat never sees them ------------
-def _account(p: dict) -> dict:
-    if s := IR.api.session():
-        return {"connected": True, "text": f"Conectada{' como ' + s['n'] if s.get('n') else ''}. Para tirar o acesso, desconecte aqui."}
-    return {"connected": False, "text": "Use o e-mail e a senha do Grana IR. A senha serve só para entrar e não fica guardada.",
-            "fields": [{"key": "email", "label": "E-mail", "type": "email", "example": "nome@exemplo.com"},
-                       {"key": "password", "label": "Senha do Grana IR", "type": "password", "max": 200}],
-            "button": "Entrar"}
-
-
-def _connect(p: dict) -> dict:
-    f = p.get("fields") if isinstance(p.get("fields"), dict) else {}
-    try:
-        if not IR.api.session():
-            IR.api.enter(str(f.get("email") or ""), str(f.get("password") or ""))
-    except IrError as e:
-        logger.info("grana_ir_login_refused %s", e.code)
-        return {"error": e.message, **({"field": e.code} if e.code in ("email", "password") else {})}
-    return {"ok": True}
-
-
-def _disconnect(p: dict) -> dict:
-    IR.api.forget()
-    return {"ok": True}
-
-
-def _open(fn):
-    """A page being opened: renew the access when it is old, then read."""
-    def run(p):
-        IR.api.renew()
-        return fn()
-    return run
-
-
 RPC = {
-    "portfolio": _open(IR.portfolio),
-    "taxes": _open(IR.taxes),
-    "tax_return": _open(IR.tax_return),
+    "portfolio": lambda p: IR.portfolio(),
+    "taxes": lambda p: IR.taxes(),
+    "tax_return": lambda p: IR.tax_return(),
     "provisions_month": lambda p: IR.dividends_month(p.get("month")),
     "tax_events": lambda p: IR.tax_events(p.get("month")),
     "inform_payment": lambda p: IR.inform_payment(p.get("month"), p.get("amount")),
     "remove_informed_payment": lambda p: IR.remove_informed_payment(p.get("month")),
-    "grana.account": _account,
-    "grana.account_connect": _connect,
-    "grana.account_disconnect": _disconnect,
 }
 
 
 # -- the bot's tools: none of them changes anything ---------------------------------------------------------
 def _status(a):
     rules = (HERE / "skills" / "grana-ir" / "SKILL.md").read_text("utf-8").split("---", 2)[-1].strip()
-    return {"connected": bool(IR.api.session()), "this_month": this_month(), "site": SITE, "rules": rules}
+    return {"connected": IR.api.connected(), "this_month": this_month(), "site": SITE, "rules": rules}
 
 
 def _tax_month(a):
