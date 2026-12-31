@@ -80,7 +80,7 @@ async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo|
   try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
   if(b.isConnected) trava(b,false,t);
   if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
+const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
 document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
 const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});

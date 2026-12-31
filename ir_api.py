@@ -15,6 +15,7 @@ APP_ID = "grana-ir"
 MONTH = r"20\d{2}-(?:0[1-9]|1[0-2])"
 YEAR = r"20\d{2}"
 SETUP = "/api/engine/portfolio/selectable-year-initial-setup"
+OFFICE, OFFICE_CODE = "/api/external-manager-link", r"[A-Fa-f0-9]{6,12}"
 OID = r"[0-9a-f]{24}"
 READ = [("GET", r"/onboarding/status"), ("GET", r"/api/engine/statuses"), ("GET", r"/v2/portfolio"),
         ("GET", r"/api/engine/portfolio/positions/current"), ("GET", r"/api/engine/portfolio/provisions/summary"),
@@ -26,7 +27,7 @@ READ = [("GET", r"/onboarding/status"), ("GET", r"/api/engine/statuses"), ("GET"
         ("GET", rf"/bff/income-tax/portfolio-cutoff-history\?year={YEAR}"),
         ("GET", rf"/invoice/{OID}"), ("GET", r"/payment-info"), ("GET", rf"/darf-receipt/{OID}"),
         ("GET", r"/user"), ("GET", rf"/tax-return/requirements\?submissionYears={YEAR}(?:,{YEAR}){{0,9}}"), ("GET", r"/tax-return/report-password"),
-        ("GET", r"/bff/subscriptions/actions/customer"),
+        ("GET", r"/bff/subscriptions/actions/(?:customer|lead)"), ("GET", rf"{OFFICE}/status"), ("GET", rf"{OFFICE}/lookup\?code={OFFICE_CODE}"),
         ("GET", r"/notifications\?limit=20(?:&status=(?:unread|read))?(?:&cursor=[A-Za-z0-9_%.-]{1,300})?")]
 # Grana Bot holds what changes the account until the person confirms on its own screen
 WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)"),
@@ -35,6 +36,9 @@ WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|interme
          ("GET", rf"/darf-receipt/request/{OID}"),      # a GET that writes
          ("POST", r"/income-tax/charge"), ("POST", r"/income-tax/charge/request"), ("POST", r"/income-tax/optimization"),
          ("POST", r"/tax-return/report"), ("POST", r"/tax-return/report/charge"),
+         ("POST", r"/subscriptions/(?:subscribe|renew|upgrade|test-drive)"), ("POST", r"/unsubscribe"), ("POST", r"/resubscribe"),
+         ("POST", r"/payment-info/(?:update|set-preferred-payment-method|remove-credit-card)"),
+         ("POST", rf"{OFFICE}/link\?code={OFFICE_CODE}"), ("DELETE", rf"{OFFICE}/unlink/{OFFICE_CODE}"),
          ("PATCH", rf"/notifications/{OID}/(?:read|unread)"), ("POST", r"/notifications/read-all"), ("DELETE", rf"/notifications/{OID}")]
 
 

@@ -127,7 +127,7 @@ n = len(S.calls)
 ok("sem resposta: diz que não sabe e não repete", RPC["inform_payment"]({"month": back(1)})["error"]["code"] == "unsure" and len(S.calls) == n + 1)
 S.down.clear()
 for route in (("POST", "/tax-return/pre-filled"), ("DELETE", "/tax-return/pre-filled"), ("GET", "/darf-receipt/request/1"), ("POST", "/payment-info/add-credit-card"),
-              ("POST", "/subscriptions/subscribe"), ("DELETE", "/notifications")):
+              ("POST", "/subscriptions/conciliation-consent"), ("DELETE", "/notifications")):
     n = len(S.calls)
     try:
         api.call(*route)
@@ -202,6 +202,33 @@ ok("cartão de outra pessoa e boleto não saem", [err0(RPC["buy_credit"](p)) for
 ok("Pix do crédito", RPC["buy_credit"]({"method": "pix"}) == {"ok": True} and len(sent()) == n + 1 and RPC["credit_options"]()["open"]["code"].startswith("0002"))
 ok("com um Pix aberto, nem o cartão cria outra cobrança", RPC["buy_credit"]({"method": "credit-card", "card": fake.CARD})["method"] == "pix" and len(sent()) == n + 1)
 S.reconciled, S.credits, S.reports, S.credit_invoice, S.buyable = False, 1, [], None, False
+
+print("4e) conta: plano, cobrança e contador")
+wrote = lambda: [c for c in S.calls if c[0] != "GET" and re.match("/subscriptions|/unsub|/resub|/payment-info|/api/external", c[1])]
+a = RPC["account"]()
+ok("plano, ofertas e cartões", (a["plan"]["name"], a["plan"]["until"], a["offers"]["renew"][0]["price"], a["offers"]["upgrade"][0]["price"], a["cards"][0]["last"], a["offices"]) == ("Grana IR", "2027-06-11", 179.9, 250.0, "4242", []), a)
+buy = lambda **k: RPC["buy_plan"]({"kind": "upgrade", "plan": "mais-anual", "method": "pix", **k})
+n = len(wrote())
+ok("oferta, forma, cartão e parcela que não valem nem saem", [err0(buy(**k)) for k in ({"plan": "x"}, {"kind": "subscribe"}, {"method": "bank-slip"}, {"method": "credit-card", "card": "e" * 24}, {"installments": 2}, {"method": "credit-card", "card": fake.CARD, "installments": 13}, {"installments": True})]
+   == ["offer", "offer", "method", "card", "installments", "installments", "installments"] and len(wrote()) == n)
+ok("upgrade no Pix", buy() == {"ok": True} and tuple(wrote()[-1][1:3]) == ("/subscriptions/upgrade", {"planId": "mais-anual", "installments": 1}), wrote()[-1])
+ok("renovar no cartão, em 3 vezes", buy(kind="renew", plan="ir-anual", method="credit-card", card=fake.CARD, installments=3) == {"ok": True} and wrote()[-1][2] == {"installments": 3, "creditCardId": fake.CARD})
+S.source = "APPLE"
+n = len(wrote())
+ok("assinatura de loja: nada é vendido nem cancelado aqui", RPC["account"]()["offers"] == {} and err0(buy()) == "offer" and err0(RPC["auto_renew"]({"on": False})) == "managed" and len(wrote()) == n)
+S.source, S.paid = "INTERNAL", False
+ok("sem assinatura: os planos à venda", [p["id"] for p in RPC["account"]()["offers"]["subscribe"]] == ["ir-anual", "mais-anual", "ir-mensal"])
+S.paid = True
+ok("cancelar uma vez; pedir de novo não envia", RPC["auto_renew"]({"on": False}) == {"ok": True} and RPC["auto_renew"]({"on": False}) == {"ok": True} and len(wrote()) == n + 1 and S.auto is False)
+B = {"name": "Ana  Teste", "zip": "20000-001", "street": "Rua A", "number": "10", "extra": "", "district": "Centro", "city": "Rio", "state": "RJ"}
+n = len(wrote())
+ok("cobrança torta não sai", [err0(RPC["save_billing"]({"data": {**B, **k}})) for k in ({"zip": "123"}, {"street": " "}, {"city": "<b>"}, {"name": "a" * 81})] == ["zip", "empty", "text", "text"] and len(wrote()) == n)
+ok("cobrança salva, sem complemento vazio", RPC["save_billing"]({"data": B}) == {"ok": True} and wrote()[-1][2]["address"] == {"zipCode": "20000001", "street": "Rua A", "number": "10", "district": "Centro", "city": "Rio", "state": "RJ"})
+ok("cartão preferido", RPC["card"]({"action": "prefer", "id": fake.CARD}) == {"ok": True} and RPC["account"]()["cards"][0]["best"] and err0(RPC["card"]({"action": "remove", "id": "e" * 24})) == "card")
+n = len(wrote())
+ok("código de escritório errado não vincula", [err0(RPC["office"]({"action": "link", "code": c})) for c in ("zz", "", "ABC99999")] == ["code"] * 3 and len(wrote()) == n)
+ok("vincular e parar", RPC["office"]({"action": "link", "code": "abc12345"}) == {"ok": True} and RPC["account"]()["offices"][0]["name"] == "Escritório Teste" and RPC["office"]({"action": "unlink", "code": "ABC12345"}) == {"ok": True} and S.offices == [])
+ok("nome, e-mail e endereço não chegam ao bot", not re.search("Ana Teste|exemplo.com|Rua A", json.dumps([TOOLS[t]() for t in TOOLS])))
 
 print("5) ferramentas do bot")
 ok("nenhuma grava nem paga", set(TOOLS) == {"ir_status", "ir_tax_month", "ir_portfolio", "ir_dividends", "ir_tax_return"})

@@ -5,10 +5,10 @@
  "about": "As telas do Grana IR aqui dentro: carteira e proventos, imposto de renda mês a mês e a situação da sua declaração. Você também pode perguntar na conversa, por exemplo “quanto de imposto eu tenho este mês?”.",
  "access": [
   "A sua conta do Grana IR. Você autoriza na tela do próprio Grana IR, e a sua senha não passa por aqui. Desconectar ou remover o app também cancela o acesso lá.",
-  "Sua carteira, seus proventos, o imposto mês a mês, as cobranças de DARF, os avisos e a situação da sua declaração.",
+  "Sua carteira, seus proventos, o imposto mês a mês, as cobranças de DARF, os avisos, o seu plano, os dados de cobrança e a situação da sua declaração.",
   "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app."
  ],
- "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. Pedir o relatório da declaração pode usar o seu crédito, e a confirmação avisa. Os planos e o preenchimento automático continuam no Grana IR.",
+ "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. Pedir o relatório da declaração pode usar o seu crédito, e a confirmação avisa. Salvar um cartão novo, mudar nome, e-mail ou senha e o preenchimento automático continuam no Grana IR.",
  "pages": [
   {
    "file": "carteira.html",
@@ -51,6 +51,16 @@
    }
   },
   {
+   "file": "conta.html",
+   "title": "Plano e conta",
+   "name": "Plano e conta",
+   "summary": "Plano, dados de cobrança, cartões e contador.",
+   "menu": {
+    "group": "Grana IR",
+    "icon": "conta"
+   }
+  },
+  {
    "file": "configurar.html",
    "title": "Configurar carteira",
    "name": "Configurar carteira",
@@ -75,7 +85,9 @@
   "receipt",
   "notices",
   "report_password",
-  "credit_options"
+  "credit_options",
+  "account",
+  "invoice"
  ],
  "actions": [
   "inform_payment",
@@ -95,7 +107,12 @@
   "optimize",
   "notice",
   "request_report",
-  "buy_credit"
+  "buy_credit",
+  "buy_plan",
+  "auto_renew",
+  "save_billing",
+  "card",
+  "office"
  ],
  "start": {
   "label": "Ver meu imposto",

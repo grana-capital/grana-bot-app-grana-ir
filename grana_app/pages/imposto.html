@@ -79,7 +79,7 @@ async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo|
   try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
   if(b.isConnected) trava(b,false,t);
   if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
+const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
 document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
 const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
@@ -138,7 +138,7 @@ function desenhar(){
   if(!M()) mes=D.months[D.months.length-1].month;
   const m=M(), prev=m.current||m.pay_from, rol=$('#meses'), x=rol?rol.scrollLeft:null, y=rol?rol.scrollTop:0;
   let h=avisos(D)+'<div class="ir-lay"><nav aria-label="Meses">'+meses()+'</nav><div class="ir-pilha"><h2>'+esc(mesNome(mes,1))+'</h2>';
-  if(m.state==='blocked') h+=card('<h3>'+esc(m.blocked.title||'Desbloqueie as suas informações')+'</h3><ul class="ds-fatos">'+m.blocked.perks.map(p=>'<li>'+I('confirmar',21)+'<span>'+esc(p)+'</span></li>').join('')+'</ul><p data-legenda>Os planos ficam em '+SITE+'/planos.</p>');
+  if(m.state==='blocked') h+=card('<h3>'+esc(m.blocked.title||'Desbloqueie as suas informações')+'</h3><ul class="ds-fatos">'+m.blocked.perks.map(p=>'<li>'+I('confirmar',21)+'<span>'+esc(p)+'</span></li>').join('')+'</ul>'+acoes(btn('Ver planos','conta','primary')));
   else h+='<div class="ir-dois">'+card(topo(prev?'Previsão':'Total',m.current?tag('Mês em aberto'):'')+din(m.total)
      +(D.updated?'<p data-legenda>Calculado após atualização da B3 em '+dm(D.updated)+'</p>':'')+situacao(m)
      +mais('Detalhes do cálculo','<h3>Prejuízo acumulado</h3>'+fatos([['Swing Trade',R(m.loss.swing)],['Day Trade',R(m.loss.day)],['FIIs/Fiagros',R(m.loss.fii)]])
@@ -172,7 +172,7 @@ F.addEventListener('mousedown',e=>{if(e.target.classList.contains('ds-folha-fund
 async function grava(b,nome,params){if(await age(b,nome,params,'Salvando…')){F.close(); D=null; await ler()}}
 const recarrega=async()=>{D=null; await ler()}, perto=(b,x)=>{const e=b.closest('.ds-card')?.querySelector('[data-erro]'); if(e) e.textContent=x||''};
 /* the action's own window is outside this page, so there is nothing to ask here first */
-async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.append(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(r) await recarrega(); else perto(b,x)}
+async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.prepend(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(r) await recarrega(); else perto(b,x)}
 let sujo=false; F.addEventListener('close',()=>{if(sujo){sujo=false; recarrega()}});
 function codigo(r){const pix=r&&r.method==='pix', qr=pix&&/^[A-Za-z0-9+/=]{20,}$/.test(r.qr||''), fim=btn('Fechar','fechar','text');
   if(!r||r.error||r.connected===false) return abre('Código de pagamento',esc(r&&r.error&&r.error.message||'Não consegui buscar o código agora. Feche e toque em Ver código de pagamento.'),'',fim);
@@ -195,7 +195,7 @@ Object.assign(DO,{
     trava(b,true,'Buscando…'); const r=await GB.servico('payment_options',{month:k}).catch(()=>null); if(b.isConnected) trava(b,false,n); if(k!==mes) return;
     if(!r||r.error||r.connected===false) return abre('Pagar o DARF de '+nome,esc(r&&r.error&&r.error.message||'Não consegui buscar as formas de pagamento agora. Tente de novo em instantes.'),'',fecha);
     if(!r.automatic) return abre('Pedir a cobrança de '+nome,'O Grana precisa analisar este mês antes de liberar o pagamento. O pedido não cobra nada.',erroF,fecha,btn('Pedir cobrança','paga','primary'));
-    if(!r.billing) return abre('Faltam seus dados de cobrança','O DARF precisa do seu nome e endereço. Complete no Grana IR, em '+SITE+', e volte aqui.','',fecha);
+    if(!r.billing) return abre('Faltam seus dados de cobrança','O DARF precisa do seu nome e endereço.','',fecha,btn('Preencher dados','conta','primary'));
     const L=r.methods.flatMap(m=>m==='credit-card'?r.card_value==null?[]:r.cards.map(c=>[m,c.id,(c.brand||'Cartão')+' final '+c.last,'Cobrado na hora, com taxa de '+R(r.card_fee),r.card_value]):[[m,'',m==='pix'?'Pix':'Boleto',m==='pix'?'Você paga com o código, no seu banco':'Você paga com a linha digitável, no seu banco',r.value]]);
     if(!L.length) return abre('Pagar o DARF de '+nome,'Este mês só aceita cartão, e você ainda não tem um cartão salvo no Grana IR.','',fecha);
     abre('Pagar o DARF de '+nome,'Escolha como pagar. Antes de gerar, você confere e confirma o valor.','<fieldset class="ds-escolhas ds-list"'+W()+'><legend>Forma de pagamento</legend><div class="ds-list-linhas">'+L.map((x,i)=>'<label class="ds-row" data-toca data-dois><input type="radio" name="forma" value="'+x[0]+'" data-cartao="'+esc(x[1])+'"'+(i?'':' checked')+'><i aria-hidden="true"></i><span class="ds-row-texto"><b>'+esc(x[2])+'</b><small>'+x[3]+'</small></span><em data-nota>'+R(x[4])+'</em></label>').join('')+'</div></fieldset>'

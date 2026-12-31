@@ -47,6 +47,11 @@ class State:
         self.invoices = {PAID: "paid", OPEN: "pending"}
         self.info = {"fullName": "Ana Teste", "address": {"zipCode": "20000-000", "number": "1"}, "creditCards": [{"_id": CARD, "brand": "Visa", "lastDigits": "4242"}]}
         self.methods, self.receipt_asked = {}, []
+        self.source, self.auto, self.paid, self.offices = "INTERNAL", True, True, []
+        self.plan = {"_id": "ir-anual", "price": 199.9, "payCycle": "ANNUAL", "display": {"shortName": "Grana IR", "salesPitch": "Imposto do mês", "perks": [{"description": "IR mensal", "icon": "check"}]},
+                     "properties": {"taxReturnCreditPrice": 99.9, "subscriptionBased": True, "maxInstallments": 12, "taxReturnReportAccess": "none"}}
+        self.better = {**self.plan, "_id": "mais-anual", "price": 399.9, "display": {"shortName": "Mais Grana", "perks": [{"description": "Declaração automática", "icon": "check"}]},
+                       "properties": {**self.plan["properties"], "taxReturnReportAccess": "unlimited"}}
         self.credits, self.reconciled, self.reports, self.credit_invoice, self.buyable = 1, False, [], None, False
         self.notes = [{"id": f"{i:024x}", "title": f"Aviso {i}", "body": "Texto <b>do</b> aviso", "category": "x", "source": "radar", "link": None,
                        "status": "unread" if i < 3 else "read", "readAt": None, "receivedAt": NOW.isoformat(), "expiresAt": NOW.isoformat()} for i in range(25)]
@@ -146,6 +151,31 @@ def serve(state: State):
                 return self._answer(200, {"_id": m[1], "status": s.invoices[m[1]], "paymentMethod": s.methods.get(m[1], "pix"), "items": [
                     {"description": "IR", "price": 480, "quantity": 1}, {"description": "Multa", "price": 9.5, "quantity": 1}],
                     "pix": {"qrCodeText": "00020126PIXDETESTE", "qrCode": "iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAAAAACMfPpKAAAAGklEQVR4nGP4z8CAibAIgUWxAVxqR02gvwkAQjH0DNFUjqUAAAAASUVORK5CYII="}})
+            if m := re.fullmatch(r"/subscriptions/(subscribe|renew|upgrade|test-drive)", self.path):
+                s.invoices[NEW], s.methods[NEW] = "paid" if body.get("creditCardId") else "pending", "credit_card" if body.get("creditCardId") else "pix"
+                return self._answer(200, {"invoiceId": NEW, "qrCodeText": "x"})
+            if call in (("POST", "/unsubscribe"), ("POST", "/resubscribe")):
+                s.auto = call[1] == "/resubscribe"
+                return self._answer(200)
+            if call == ("POST", "/payment-info/update"):
+                s.info.update(body)
+                return self._answer(200, s.info)
+            if call == ("POST", "/payment-info/set-preferred-payment-method"):
+                s.info["preferredPaymentMethod"] = body
+                return self._answer(200, s.info)
+            if call == ("POST", "/payment-info/remove-credit-card"):
+                s.info["creditCards"] = [c for c in s.info["creditCards"] if c["_id"] != body["creditCardId"]]
+                return self._answer(200)
+            if m := re.fullmatch(r"/api/external-manager-link/(lookup|link)\?code=(\w+)", self.path):
+                if m[2] != "ABC12345":
+                    return self._answer(404, {"error": "Código não encontrado"})
+                office = {"officeName": "Escritório Teste", "officeCode": m[2], "category": None}
+                if m[1] == "link":
+                    s.offices = [{**office, "sharedAt": NOW.isoformat()}]
+                return self._answer(200, office)
+            if self.command == "DELETE" and self.path == "/api/external-manager-link/unlink/ABC12345":
+                s.offices = []
+                return self._answer(204)
             if call == ("POST", "/tax-return/report"):
                 y = int(body["reportSubmissionYear"])
                 if y == NOW.year and y not in s.reports:
@@ -257,9 +287,14 @@ def serve(state: State):
                    "/onboarding/status": lambda: s.onboarding, "/api/engine/statuses": lambda: s.statuses, "/v2/portfolio": s.metrics,
                    "/api/engine/portfolio/positions/current": s.positions, "/api/engine/portfolio/provisions/summary": s.dividends,
                    "/user": lambda: {"_id": "u1", "email": "ana@exemplo.com", "name": "Ana Teste", "phoneNumber": "5500000000000",
-                                     "subscription": {"plan": {"_id": "p", "properties": {"taxReturnCreditPrice": 99.9}}}},
+                                     "subscriptionManagementSource": s.source, "autoRenew": s.auto, "subscription": {
+                                         "plan": s.plan if s.paid else {**s.plan, "_id": "free", "price": 0, "display": {"shortName": "Gratuito"}, "properties": {**s.plan["properties"], "subscriptionBased": False}},
+                                         "expirationDate": "2027-06-11T00:00:00.000Z"}},
+                   "/bff/subscriptions/actions/lead": lambda: {"subscribe": [s.plan, s.better, {**s.plan, "_id": "ir-mensal", "price": 24.9, "payCycle": "MONTHLY", "properties": {**s.plan["properties"], "maxInstallments": 1}}]},
+                   "/api/external-manager-link/status": lambda: {"consentData": s.offices},
                    "/tax-return/report-password": lambda: {"password": "aB3xYz"},
-                   "/bff/subscriptions/actions/customer": lambda: {"isIndividualReportBuyingAllowed": s.buyable},
+                   "/bff/subscriptions/actions/customer": lambda: {"isIndividualReportBuyingAllowed": s.buyable, "renew": {"type": "RENEW", "price": 179.9, "fullPrice": 199.9, "plan": s.plan},
+                                                                    "upsell": {"type": "UPGRADE", "price": 250.0, "fullPrice": 399.9, "plan": s.better}},
                    "/tax-return": lambda: {"reportSubmissionYear": str(NOW.year), "requirements": {"reconciliation": s.reconciled, "configuration": True}},
                    "/tax-returns": lambda: {"portfolioConfiguration": True, "credits": {"balance": s.credits}, "lastCreditChargeInvoiceId": s.credit_invoice, "current": year(NOW.year, "locked", ["COPY_AND_PASTE", "PRE_FILLED"]),
                                             "previous": [year(NOW.year - 1, "unlocked", ["COPY_AND_PASTE"])]}}.get(self.path)

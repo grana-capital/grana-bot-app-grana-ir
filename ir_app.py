@@ -8,7 +8,7 @@ import re
 import urllib.parse
 from zoneinfo import ZoneInfo
 
-from .ir_api import OID, SETUP, Api, IrError, Unreachable, month as valid_month
+from .ir_api import OFFICE, OFFICE_CODE, OID, SETUP, Api, IrError, Unreachable, month as valid_month
 
 LIMIT = 20000            # monthly stock sales under which swing trade profit is exempt
 MIN_DARF = 10            # the smallest DARF the tax authority takes
@@ -18,6 +18,7 @@ PERIODS = ("max", "last24Months", "last12Months", "yearToDate", "last30Days")
 METHODS = ("pix", "bank-slip", "credit-card")      # only a card already saved in Grana IR: its number never passes through here
 METRICS = ("performance", "volatility", "drawdown")
 TYPES = {"acao": "Ação", "fii": "FII", "bdr": "BDR", "etf": "ETF", "opcao": "Opção"}
+ADDRESS = {"zip": "zipCode", "street": "street", "number": "number", "extra": "complement", "district": "district", "city": "city", "state": "state"}
 BR = ZoneInfo("America/Sao_Paulo")
 
 
@@ -384,6 +385,109 @@ class Ir:
         if method == "credit-card" and card not in [c["id"] for c in o["cards"]]:
             raise IrError("card", "Escolha um dos seus cartões salvos.")
         return self._write("POST", "/tax-return/report/charge", {"paymentMethod": method, **({"creditCardId": card} if method == "credit-card" else {})})
+
+    # -- account: plan, billing data and accountant ------------------------------------------------------------
+    @staticmethod
+    def _plan(p: dict, price=None, full=None) -> dict:
+        show, props = obj(p.get("display")), obj(p.get("properties"))
+        return {"id": str(p.get("_id") or ""), "name": str(show.get("shortName") or ""), "pitch": str(show.get("salesPitch") or ""), "price": p.get("price") if price is None else price,
+                "full": full, "cycle": p.get("payCycle"), "installments": int(num(props.get("maxInstallments")) or 1), "report": props.get("taxReturnReportAccess") == "unlimited",
+                "perks": [{"text": str(x.get("description") or ""), "note": str(x.get("subdescription") or ""), "no": x.get("negative") is True} for x in rows(show.get("perks"))]}
+
+    def _offers(self, user: dict) -> dict:
+        """What this person can buy here, by kind. A plan paid through a store or B3 is managed there, so nothing is offered."""
+        if user.get("subscriptionManagementSource") != "INTERNAL":
+            return {}
+        if obj(obj(obj(user.get("subscription")).get("plan")).get("properties")).get("subscriptionBased") is not True:
+            return {"subscribe": [self._plan(p) for p in rows(obj(self.api.call("GET", "/bff/subscriptions/actions/lead")).get("subscribe"))]}
+        d, out = obj(self.api.call("GET", "/bff/subscriptions/actions/customer")), {}
+        renew, up = obj(d.get("renew")), obj(d.get("upsell"))
+        if num(renew.get("price")) > 0 and renew.get("plan"):
+            out["renew"] = [self._plan(obj(renew["plan"]), renew["price"], renew.get("fullPrice"))]
+        kind = {"UPGRADE": "upgrade", "TEST_DRIVE": "test-drive"}.get(up.get("type"))
+        if kind and num(up.get("price")) > 0:
+            out[kind] = [{**self._plan(obj(up.get("plan")), up["price"], up.get("fullPrice")), **({"installments": 1} if kind == "test-drive" else {})}]
+        return out
+
+    def account(self) -> dict:
+        got = self.api.many(user="/user", info="/payment-info", office=f"{OFFICE}/status", now="/tax-return")
+        if "error" in got["user"]:
+            return {"connected": True, "error": got["user"]["error"]}
+        u, info = obj(got["user"]["data"]), obj(got["info"].get("data"))
+        sub, now = obj(u.get("subscription")), obj(got["now"].get("data"))
+        try:
+            offers = self._offers(u)
+        except Unreachable:
+            offers = None      # None: could not check
+        address, best = obj(info.get("address")), obj(info.get("preferredPaymentMethod"))
+        return {"connected": True, "name": str(u.get("name") or ""), "email": str(u.get("email") or ""), "source": u.get("subscriptionManagementSource"), "auto_renew": u.get("autoRenew") is True,
+                "plan": {**self._plan(obj(sub.get("plan"))), "paid": obj(obj(sub.get("plan")).get("properties")).get("subscriptionBased") is True, "until": day(sub.get("expirationDate")), "overdue": sub.get("onRenewalPeriod") is True},
+                "offers": offers, "in_review": obj(now.get("requirements")).get("reconciliation") is False and not obj(now.get("credits")).get("balance"),
+                "billing": None if "error" in got["info"] else {"ready": self._billing(info), "name": str(info.get("fullName") or ""), **{k: str(address.get(v) or "") for k, v in ADDRESS.items()}},
+                "cards": [{**c, "best": best.get("method") == "credit_card" and best.get("creditCardId") == c["id"]} for c in self._cards(info)],
+                "offices": None if "error" in got["office"] else [{"name": str(x.get("officeName") or ""), "code": str(x.get("officeCode") or ""), "since": day(x.get("sharedAt"))} for x in rows(obj(got["office"]["data"]).get("consentData"))]}
+
+    def buy_plan(self, kind, plan, method, card="", installments=1) -> dict:
+        user, info = obj(self.api.call("GET", "/user")), obj(self.api.call("GET", "/payment-info"))
+        offer = next((p for p in self._offers(user).get(str(kind), []) if p["id"] == plan), None)
+        if not offer:
+            raise IrError("offer", "Esta oferta não está mais disponível. Atualize a página.")
+        if not self._billing(info):
+            raise IrError("payment_info", "Preencha os dados de cobrança antes de pagar.")
+        if method not in ("pix", "credit-card"):
+            raise IrError("method", "Escolha Pix ou cartão.")
+        by_card = method == "credit-card"
+        if by_card and card not in [c["id"] for c in self._cards(info)]:
+            raise IrError("card", "Escolha um dos seus cartões salvos.")
+        if isinstance(installments, bool) or not isinstance(installments, int) or not 1 <= installments <= (offer["installments"] if by_card else 1):
+            raise IrError("installments", "Escolha o número de parcelas.")
+        return self._write("POST", f"/subscriptions/{kind}", {**({} if kind == "renew" else {"planId": plan}), **({} if kind == "test-drive" else {"installments": installments}),
+                                                              **({"creditCardId": card} if by_card else {})})
+
+    def invoice(self, id) -> dict:
+        if not re.fullmatch(OID, str(id or "")):
+            raise IrError("invoice", "Cobrança não encontrada.")
+        return self._invoice(id)
+
+    def auto_renew(self, on) -> dict:
+        user = obj(self.api.call("GET", "/user"))
+        if user.get("subscriptionManagementSource") != "INTERNAL":
+            raise IrError("managed", "A sua assinatura é gerenciada fora do Grana IR.")
+        if (user.get("autoRenew") is True) is (on is True):
+            return {"ok": True}
+        return self._write("POST", "/resubscribe" if on is True else "/unsubscribe")
+
+    def save_billing(self, data) -> dict:
+        data = {k: " ".join(str(v or "").split()) for k, v in obj(data).items()}
+        data["zip"] = re.sub(r"\D", "", data.get("zip", ""))
+        if len(data["zip"]) != 8:
+            raise IrError("zip", "Confira o CEP: são 8 números.")
+        if any(not data.get(k) for k in ("name", *ADDRESS) if k != "extra"):
+            raise IrError("empty", "Preencha todos os campos. Só o complemento pode ficar vazio.")
+        if any(len(data.get(k, "")) > 80 or re.search(r"[<>]", data.get(k, "")) for k in ("name", *ADDRESS)):
+            raise IrError("text", "Use até 80 letras em cada campo, sem os sinais < e >.")
+        return self._write("POST", "/payment-info/update", {"fullName": data["name"], "address": {v: data[k] for k, v in ADDRESS.items() if data.get(k)}})
+
+    def card(self, action, id) -> dict:
+        if action not in ("prefer", "remove") or id not in [c["id"] for c in self._cards(obj(self.api.call("GET", "/payment-info")))]:
+            raise IrError("card", "Cartão não encontrado.")
+        if action == "remove":
+            return self._write("POST", "/payment-info/remove-credit-card", {"creditCardId": id})
+        return self._write("POST", "/payment-info/set-preferred-payment-method", {"method": "credit_card", "creditCardId": id})
+
+    def office(self, action, code) -> dict:
+        code = str(code or "").strip().upper()
+        if not re.fullmatch(OFFICE_CODE, code) or action not in ("link", "unlink"):
+            raise IrError("code", "Confira o código do escritório.")
+        if action == "unlink":
+            return self._write("DELETE", f"{OFFICE}/unlink/{code}")
+        try:
+            self.api.call("GET", f"{OFFICE}/lookup?code={code}")
+        except Unreachable:
+            raise
+        except IrError as e:
+            raise IrError("code", "Não encontrei um escritório ativo com este código.") if e.code == "refused" else e
+        return self._write("POST", f"{OFFICE}/link?code={code}")
 
     # -- brokerage link, by the same path as Grana IR on the web -----------------------------------------------
     def b3_check(self, cpf) -> dict:
