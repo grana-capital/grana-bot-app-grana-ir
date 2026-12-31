@@ -1,138 +1,67 @@
-<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header,TextField,Chip,SegmentedControl icones=interface -->
+<!-- gb:pagina -->
 <style>
-/* shared:start (same block in every page) */
-/* only where things go: color, type and corners come from the design system pieces */
-.gb-vivo:not(.velho){display:none}
-html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
-.ir :is(ul,ol){margin:0;padding-left:0}.ir .ds-row b{overflow-wrap:normal}
-.ir,.ir-pilha{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-content:start}
-.ir{max-width:1200px;margin:0 auto}.ir[data-ler]{max-width:720px}
-.ir section{margin-top:0}.ir p+p{margin-top:0}
-.ir h2{margin:0;font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
-.ir h3{margin:0;font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large);color:var(--ds-text)}
-.ir .ir-bom{color:var(--ds-text-success)}.ir .ir-mal{color:var(--ds-text-danger)}.ir .ir-at{color:var(--ds-text-warning)}
-.ir .ir-leg{font:var(--ds-type-body-small);letter-spacing:var(--ds-tracking-body-small);color:var(--ds-text-subtlest)}
-.ir #fE:empty,.ir #fR:empty{display:none}
-.ir-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-8) var(--ds-space-12)}
-.ir-acoes{display:flex;flex-direction:column;gap:var(--ds-space-8)}
-.ir-faixa{display:flex;gap:var(--ds-space-8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--gb-margem));padding:var(--ds-space-6) var(--gb-margem)}
-.ir-dois{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16)}.ir-dois>.ds-card>.ir-acoes:last-child{margin-top:auto}
-.ir-linhas>*+*{border-top:var(--ds-stroke-thin) solid var(--ds-border-subtle)}
-.ir summary{cursor:pointer;list-style:none}.ir summary::-webkit-details-marker{display:none}
-.ir-seta{display:inline-flex;flex:none;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
-.ir details[open]>summary>.ir-seta{transform:rotate(180deg)}
-.ir-dentro{padding:0 var(--ds-space-16) var(--ds-space-16)}
-.ir-mais>summary{display:flex;align-items:center;gap:var(--ds-space-6);min-height:44px;font:var(--ds-type-label-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text)}
-.ir-mais>div{display:grid;gap:var(--ds-space-12);padding-top:var(--ds-space-8);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtle)}
-.ir-janela{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ds-text)}.ir-janela::backdrop{background:none}
-@media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
-/* shared:end */
-.ir-campos{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-20) var(--ds-space-16)}
-@media(min-width:840px){.ir-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gb-pg .at{color:var(--ds-text-warning)}
+.campos{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-20) var(--ds-space-16)}
+@media(min-width:840px){.campos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<div class="ds ir" data-ler>
-<div class="ds-titulo"><div><h1>Configurar carteira</h1></div></div>
-<div id="corpo" class="ir-pilha"></div>
-</div>
 <script>
-/* shared:start (same block in every page) */
-const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
-const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
-const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
-/* Design system pieces. W(): on a computer they take mouse sizes */
-const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'', IC=(window.GB_ICONES||{}).interface||{};
-const I=(n,s=20)=>`<span class="ds-icon" aria-hidden="true" style="width:${s}px;height:${s}px">${IC[n]||''}</span>`, SETA=`<span class="ir-seta">${I('abrir',16)}</span>`;
-const btn=(t,d,v='secondary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block${W()} data-do="${d}" ${x}>${t}</button>`;
-const acoes=(...b)=>`<div class="ir-acoes">${b.join('')}</div>`, tag=(t,tom='neutral')=>`<span class="ds-tag" data-tone="${tom}">${esc(t)}</span>`;
-const card=(h,x='')=>`<section class="ds-card" data-padding="md" ${x}>${h}</section>`, topo=(a,b)=>`<div class="ir-topo"><h2>${a}</h2>${b||''}</div>`;
-const din=(v,t='')=>`<span class="ds-money"${t?` data-size="${t}"`:''}>${R(v)}</span>`;
-const fatos=a=>`<dl class="ds-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd class="ds-num">${v}</dd></div>`).join('')}</dl>`;
-const mais=(t,h)=>`<details class="ir-mais"><summary>${t}${SETA}</summary><div>${h}</div></details>`;
-const chip=(t,d,k,on,x='')=>`<button type="button" class="ds-chip" data-size="sm"${W()} data-do="${d}" data-k="${esc(k)}" aria-pressed="${!!on}" ${x}><span>${esc(t)}</span></button>`;
-const seg=(r,d,ops,v)=>`<div class="ds-seg" role="radiogroup" aria-label="${r}"${W()} style="--n:${ops.length};--i:${ops.findIndex(o=>o[0]===v)}">${ops.map(([k,t])=>`<button type="button" role="radio" aria-checked="${k===v}" tabindex="${k===v?0:-1}" data-do="${d}" data-k="${k}">${t}</button>`).join('')}</div>`;
-const campoBusca=(t,v)=>`<div class="ds-busca" role="search"${W()}>${I('buscar')}<input type="search" id="busca" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></div>`;
-const faixa=(tom,t,d,b,tit)=>`<aside class="ds-banner" data-tone="${tom}" role="status">${I({warning:'atencao',danger:'erro',success:'concluido'}[tom]||'informacao')}<div>${tit?`<b>${tit}</b>`:''}<p>${t}</p>${d?`<button type="button" class="ds-banner-acao" data-do="${d}">${b}</button>`:''}</div></aside>`;
-const bloco=(t,p,b,ic='informacao')=>`<section class="ds-vazio"><span>${I(ic,26)}</span><h2>${esc(t)}</h2><p>${esc(p)}</p>${b||''}</section>`;
-const CARREGA=`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando…</span><div class="ir-pilha" aria-hidden="true"><span class="ds-skeleton" data-shape="block" style="width:100%;height:150px"></span><span class="ds-skeleton" data-shape="block" style="width:100%;height:220px"></span></div></div>`;
-const REDO=btn('Carregar novamente','reler').replace(' data-block','');
-/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
-let parada=d=>{
-  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.',btn('Abrir Apps','apps','primary').replace(' data-block',''),'link');
-  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.',btn('Vincular a B3','b3','primary').replace(' data-block',''),'link');
-  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO,'atualizar');
-  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO,'erro');
-  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO,'erro');
-  return ''};
-/* one notice at a time: the most serious first */
-const avisos=d=>d.b3_expired?faixa('warning','A permissão da B3 venceu e os números podem estar velhos.','b3','Renovar a permissão')
-  :d.setup_incomplete?faixa('warning','Ainda falta um passo para você ter a sua Carteira totalmente configurada.','configurar','Continuar configuração','Configuração de Carteira')
-  :d.b3_late?faixa('info','Instabilidade na B3: dados serão atualizados assim que normalizar.'):'';
-const trava=(b,on,t)=>{b.disabled=on; b.toggleAttribute('data-off',on); if(t!=null) b.textContent=t};
-const erroF='<p id="fE" class="ir-mal" role="alert"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
-/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
-async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo||'Aguarde…'); diz(''); let r;
-  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
-  if(b.isConnected) trava(b,false,t);
-  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
-document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
-const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
-new MutationObserver(aVista).observe($('#corpo'),{childList:true});
-let D=null, visto='';
-let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
-const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
-const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO,'sem-internet'); GB.contexto({erro:'a página não conseguiu falar com o app'})};
-const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
-let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
-const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
-/* shared:end */
-let ano=/^20\d\d$/.test(GB.params.ano||'')?+GB.params.ano:null, abre='', total=false; const FONTE='setup';
-buscar=()=>GB.servico('setup',ano?{year:ano}:{}).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
-const val=t=>{t=t.trim().replace(/^R\$\s*/,''); return /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)?+t.replace(/\./g,'').replace(',','.'):null}, br=v=>v==null?'':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const cent=v=>Math.round(v*100)/100, longe=(a,b)=>b>0&&a>0&&(a/b>=5||a/b<=.2), destoa=(p,m)=>longe(m,p.close)&&(!(p.hint>0)||longe(m,p.hint));
-const cheio=S=>Object.values(S.loss).every(v=>v!=null), falta=L=>L.filter(p=>p.price==null).length, cotas=n=>'Quantidade: '+GB.num(Math.abs(n),n%1?4:0);
-function anosTela(){return card('<h2>A partir de que ano o Grana IR deve apurar seu IR?</h2><p>Se você já declarou anos anteriores por conta própria, pode começar de um ano mais recente. Você confere tudo antes de confirmar.</p><div class="ir-topo" style="justify-content:flex-start">'
-  +D.years.map(y=>chip(y.year,'ano',y.year,y.year===ano)).join('')+'</div>'+anoNota())}
-function anoNota(){const y=D.years.find(x=>x.year===ano), S=D.setup; if(!y||!S) return ''; const div=D.years.some(x=>x.tag==='divergent');
-  return (div&&y.tag==='reconciled'?faixa('success','Com esse ano, a sua Declaração não precisa de revisão manual da equipe do Grana.'):y.tag==='divergent'?faixa('warning','Começar em '+y.year+' não resolve todas as divergências da carteira. Ainda será preciso uma revisão manual.'):'')
-   +(S.impacts===null?faixa('warning','Não consegui verificar se este ano afeta impostos ou declarações que você já fez.'):S.impacts.map(t=>faixa('warning',esc(t))).join(''))}
-function campo(id,nome,lado,v,nota){return '<div class="ds-campo"'+W()+'><label for="'+id+'">'+esc(nome)+(lado?' · '+esc(lado):'')+'</label><div class="ds-campo-caixa"><span>R$</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" id="'+id+'" aria-describedby="n_'+id+'" value="'+br(v)+'"></div><small id="n_'+id+'" data-nota="'+id+'">'+(nota||'')+'</small></div>'}
-const pe=(k,t)=>erroF+acoes(btn(t,'salvar','primary','data-k="'+k+'"'),btn('Voltar','abrir','text','data-k=""'));
-function secao(k,t,sub,ok,resumo){return card(topo(t,'<button type="button" class="ds-button" data-variant="secondary" data-size="sm"'+W()+' data-do="abrir" data-k="'+k+'" aria-label="'+(ok?'Editar ':'Preencher ')+t+'">'+(ok?'Editar':'Preencher')+'</button>')+'<p>'+sub+'</p>'
-  +(ok?'':'<p class="ir-at">'+(k==='loss'?'Falta informar os prejuízos.':k==='later'?'Falta informar quanto custou.':'Falta informar o preço médio.')+'</p>')+resumo)}
-const lin=(L,n=3)=>fatos(L.slice(0,n).map(p=>[esc((p.id||'').toUpperCase())+' · '+cotas(p.shares)+(p.date?' · '+dmy(p.date):''),p.price==null?'<span class="ir-at">Sem preço</span>':R(p.price)]))+(L.length>n?'<p data-legenda>e mais '+(L.length-n)+'</p>':'');
-function editar(){const S=D.setup, fim='31/12/'+(S.year-1);
-  if(abre==='loss') return card('<h2>Prejuízos até '+fim+'</h2><p>Se não tinha prejuízos acumulados, ou não declarou, digite zero nos três.</p><div class="ir-campos">'+[['swing','Operações comuns'],['day','Day trade'],['fii','FII/Fiagro']].map(([k,n])=>campo('v_'+k,n,'',S.loss[k])).join('')+'</div>'+pe('loss','Salvar prejuízos'));
-  const L=S[abre], tarde=abre==='later';
-  return card('<h2>'+(tarde?'Valor de aquisição':'Posições em '+fim)+'</h2><p>'+(tarde?'Informe quanto custou cada ativo na data em que ele entrou na sua carteira.':'Use os valores que você declarou em Bens e Direitos na Declaração '+S.year+'.')+'</p><div>'+seg('Como informar','modo',[['','Preço médio'],['1','Valor total']],total?'1':'')+'</div><div class="ir-campos">'
-   +L.map((p,i)=>{const m=p.price==null?p.hint:p.price; return campo('p_'+i,(p.id||'').toUpperCase(),cotas(p.shares)+(p.date?' · '+dmy(p.date):'')+(p.broker_name?' · '+p.broker_name:''),m==null?null:total?cent(m*Math.abs(p.shares)):m,p.hint!=null&&p.price==null?'Sugerido pelo Grana IR. Confira antes de salvar.':'')}).join('')+'</div>'+pe(abre,'Salvar valores'))}
-function desenhar(){
-  const S=D.setup; if(!S) abre=''; let h=D.b3_expired?avisos({b3_expired:true}):'';
-  if(D.recalculation==='in_progress') h+=faixa('info','O Grana IR está refazendo as contas com a sua configuração. Isso pode levar alguns minutos.','reler','Atualizar','Recalculando os seus impostos');
-  if(D.recalculation==='failed') h+=faixa('danger','O último recálculo falhou no Grana IR. Se continuar assim, fale com suporte@grana.capital.');
-  if(D.divergent) h+=(D.review_requested?faixa('info','Revisão pedida. O Grana IR avisa quando estiver pronta.','','','Checagem de carteira'):faixa('warning','Há diferenças entre as suas operações e a posição informada pela B3.','revisao','Pedir revisão','Checagem de carteira'))+(abre?'':'<p id="fR" class="ir-mal" role="alert"></p>');
-  if(abre) h+=editar();
-  else{
-    h+=D.locked?card('<h2>Data inicial</h2><p>Cálculo a partir de 01/01/'+esc(D.locked_year)+'. A data já foi confirmada e não muda mais.</p>'):anosTela();
-    if(S){const l=cheio(S), p=falta(S.positions), t=falta(S.later), fim='Situação em 31/12/'+(S.year-1);
-      h+=secao('loss','Prejuízos acumulados',fim,l,l?fatos([['Operações comuns',R(S.loss.swing)],['Day trade',R(S.loss.day)],['FII/Fiagro',R(S.loss.fii)]]):'');
-      if(S.positions.length) h+=secao('positions','Posições iniciais',fim,!p,lin(S.positions)); if(S.later.length) h+=secao('later','Valor de aquisição','Por data de aquisição',!t,lin(S.later));
-      if(!D.locked) h+=card('<h2>'+(l&&!p?'Tudo certo para confirmar?':'Falta preencher antes de confirmar')+'</h2><p>Ao confirmar, o Grana IR calcula a partir de '+S.year+'. O ano só pode ser definido uma vez.</p>'+erroF+acoes(btn('Confirmar configuração','confirmar','primary',l&&!p?'':'disabled data-off')))}}
-  $('#corpo').innerHTML=h; notas(); GB.contexto({ano:S?S.year:null,confirmada:D.locked,recalculo:D.recalculation,divergente:D.divergent,falta:S?{prejuizos:!cheio(S),posicoes:falta(S.positions),aquisicoes:falta(S.later)}:null})}
-const medio=(p,v)=>v==null?null:total?cent(v/Math.abs(p.shares||1)):v;
-function notas(){if(abre!=='positions'&&abre!=='later') return; D.setup[abre].forEach((p,i)=>{const e=$('#p_'+i), n=$('[data-nota=p_'+i+']'), m=medio(p,val(e.value)); if(m!=null&&destoa(p,m)){n.className='ir-at'; n.textContent='Este valor parece destoar do mercado. Confira se não trocou preço médio por valor total.'} else if(n.className==='ir-at'){n.className=''; n.textContent=''}})}
-document.addEventListener('input',e=>{if(/^p_/.test(e.target.id)) notas()});
-Object.assign(DO,{
-  ano:b=>{ano=+b.dataset.k; GB.ir('',{ano},{trocar:true}); DO.reler()}, abrir:b=>{abre=b.dataset.k; total=false; desenhar(); scrollTo(0,0)},
-  modo:b=>{const v=D.setup[abre].map((p,i)=>medio(p,val($('#p_'+i).value))); total=!!b.dataset.k; desenhar(); D.setup[abre].forEach((p,i)=>{$('#p_'+i).value=v[i]==null?'':br(total?cent(v[i]*Math.abs(p.shares)):v[i])}); notas()},
-  salvar:async b=>{const S=D.setup, k=b.dataset.k; let nome, q={year:S.year};
-    if(k==='loss'){const l={}; for(const x of ['swing','day','fii']){l[x]=val($('#v_'+x).value); if(l[x]==null) return diz('Preencha os três valores, assim: 1.234,56. Sem prejuízo, digite 0.')} nome='save_loss'; q.loss=l}
-    else{const L=S[k], it=[]; for(let i=0;i<L.length;i++){const t=$('#p_'+i).value.trim(); if(!t) continue; const m=medio(L[i],val(t)); if(m==null) return diz('Confira o valor de '+L[i].id.toUpperCase()+'. Escreva assim: 1.234,56'); if(m!==L[i].price) it.push({id:L[i].id,broker:L[i].broker,date:L[i].date,price:m})}
-      if(!it.length) return diz('Nenhum valor mudou.'); nome=k==='later'?'save_later_positions':'save_positions'; q.items=it}
-    if(await age(b,nome,q,'Salvando…')){abre=''; DO.reler()}},
-  confirmar:async b=>{if(await age(b,'confirm_setup',{year:D.setup.year},'Confirmando…')) DO.reler()},
-  revisao:async b=>{b.disabled=true; let r; try{r=await GB.acao('request_review',{})}catch(x){r={error:{message:x.message}}} if(r&&r.error){b.disabled=false; const e=$('#fR'); if(e) e.textContent=r.error.message; return} DO.reler()}});
-iniciar();
+const {html,ui}=GB, $=s=>document.querySelector(s), R=v=>v==null?'Em revisão':GB.reais(v);
+let ano=/^20\d\d$/.test(GB.params.ano||'')?+GB.params.ano:null, abre='', total=false;
+const PERDAS=[['swing','Operações comuns'],['day','Day trade'],['fii','FII/Fiagro']], FALTA={loss:'Falta informar os prejuízos.',positions:'Falta informar o preço médio.',later:'Falta informar quanto custou.'};
+const val=t=>{t=t.trim().replace(/^R\$\s*/,''); return /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)?+t.replace(/\./g,'').replace(',','.'):null};
+const br=v=>v==null?'':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), cent=v=>Math.round(v*100)/100, dia=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const longe=(a,b)=>b>0&&a>0&&(a/b>=5||a/b<=.2), destoa=(p,m)=>longe(m,p.close)&&(!(p.hint>0)||longe(m,p.hint));
+/* what is typed is the average price or, with "Valor total", the average times the shares */
+const medio=(p,v)=>v==null?null:total?cent(v/Math.abs(p.shares||1)):v, mostra=(p,m)=>m==null?null:total?cent(m*Math.abs(p.shares)):m;
+const cheio=S=>Object.values(S.loss).every(v=>v!=null), semPreco=L=>L.filter(p=>p.price==null).length;
+const ativo=p=>[(p.id||'').toUpperCase(),'Quantidade: '+GB.num(Math.abs(p.shares),p.shares%1?4:0),dia(p.date)].filter(Boolean).join(' · ');
+function anos(d){const y=d.years.find(x=>x.year===ano), S=d.setup;
+  return ui.cartao({titulo:'A partir de que ano o Grana IR deve apurar seu IR?',corpo:html`<p>Se você já declarou anos anteriores por conta própria, pode começar de um ano mais recente. Você confere tudo antes de confirmar.</p>
+    ${ui.fita(d.years.map(y=>ui.chip(y.year,'ano',{k:y.year,ligado:y.year===ano})))}
+    ${!y||!S?'':[d.years.some(x=>x.tag==='divergent')&&y.tag==='reconciled'?ui.faixa('success','Com esse ano, a sua Declaração não precisa de revisão manual da equipe do Grana.')
+        :y.tag==='divergent'?ui.faixa('warning','Começar em '+y.year+' não resolve todas as divergências da carteira. Ainda será preciso uma revisão manual.'):'',
+      S.impacts===null?ui.faixa('warning','Não consegui verificar se este ano afeta impostos ou declarações que você já fez.'):S.impacts.map(t=>ui.faixa('warning',t))]}`})}
+const secao=(k,titulo,sub,ok,resumo)=>ui.cartao({titulo,selo:ui.botao(ok?'Editar':'Preencher','abrir',{k,pequeno:true,cheio:false,rotulo:(ok?'Editar ':'Preencher ')+titulo}),
+  corpo:html`<p>${sub}</p>${ok?'':html`<p class="at">${FALTA[k]}</p>`}${resumo}`});
+const precos=(L,n=3)=>html`${ui.fatos(L.slice(0,n).map(p=>[ativo(p),p.price==null?html`<span class="at">Sem preço</span>`:R(p.price)]))}${L.length>n?html`<p data-legenda>e mais ${L.length-n}</p>`:''}`;
+function editar(S){const fim='31/12/'+(S.year-1), pe=t=>[ui.botao(t,'salvar',{k:abre,tipo:'primary'}),ui.botao('Voltar','abrir',{tipo:'text'})], campo=o=>ui.campo({prefixo:'R$',modo:'decimal',exemplo:'0,00',...o,valor:br(o.valor)});
+  if(abre==='loss') return ui.cartao({titulo:'Prejuízos até '+fim,corpo:html`<p>Se não tinha prejuízos acumulados, ou não declarou, digite zero nos três.</p>
+    <div class="campos">${PERDAS.map(([k,rotulo])=>campo({id:'v_'+k,rotulo,valor:S.loss[k]}))}</div>`,acoes:pe('Salvar prejuízos')});
+  const tarde=abre==='later';
+  return ui.cartao({titulo:tarde?'Valor de aquisição':'Posições em '+fim,acoes:pe('Salvar valores'),
+    corpo:html`<p>${tarde?'Informe quanto custou cada ativo na data em que ele entrou na sua carteira.':'Use os valores que você declarou em Bens e Direitos na Declaração '+S.year+'.'}</p>
+      <div>${ui.segmentos('Como informar','modo',[['','Preço médio'],['1','Valor total']],total?'1':'')}</div>
+      <div class="campos">${S[abre].map((p,i)=>campo({id:'p_'+i,rotulo:ativo(p)+(p.broker_name?' · '+p.broker_name:''),valor:mostra(p,p.price==null?p.hint:p.price),
+        nota:p.hint!=null&&p.price==null?'Sugerido pelo Grana IR. Confira antes de salvar.':' '}))}</div>`})}
+/* a price far from the market is usually the total typed as the average */
+function notas(d){if(abre!=='positions'&&abre!=='later') return; d.setup[abre].forEach((p,i)=>{const n=$('#p_'+i+'-n'), m=medio(p,val($('#p_'+i).value)), ruim=m!=null&&destoa(p,m);
+  if(ruim){n.className='at'; n.textContent='Este valor parece destoar do mercado. Confira se não trocou preço médio por valor total.'} else if(n.className){n.className=''; n.textContent=''}})}
+document.addEventListener('input',e=>{if(/^p_/.test(e.target.id)) notas(pag.dados)});
+function resumo(d){const S=d.setup, data=d.locked?ui.cartao({titulo:'Data inicial',corpo:html`<p>Cálculo a partir de 01/01/${d.locked_year}. A data já foi confirmada e não muda mais.</p>`}):anos(d); if(!S) return data;
+  const l=cheio(S), p=semPreco(S.positions), fim='Situação em 31/12/'+(S.year-1), pronta=l&&!p;
+  return [data,secao('loss','Prejuízos acumulados',fim,l,l?ui.fatos(PERDAS.map(([k,n])=>[n,R(S.loss[k])])):''),
+    S.positions.length?secao('positions','Posições iniciais',fim,!p,precos(S.positions)):'',S.later.length?secao('later','Valor de aquisição','Por data de aquisição',!semPreco(S.later),precos(S.later)):'',
+    d.locked?'':ui.cartao({titulo:pronta?'Tudo certo para confirmar?':'Falta preencher antes de confirmar',corpo:html`<p>Ao confirmar, o Grana IR calcula a partir de ${S.year}. O ano só pode ser definido uma vez.</p>`,
+      acoes:[ui.botao('Confirmar configuração','confirmar',{tipo:'primary',desligado:!pronta})]})]}
+const pag=GB.pagina({titulo:'Configurar carteira', fonte:()=>GB.servico('setup',ano?{year:ano}:{}), depois:notas,
+  desenhar:d=>{if(!d.setup) abre=''; return [d.b3_expired?ui.aviso(d.notice):'',
+    d.recalculation==='in_progress'?ui.faixa('info','O Grana IR está refazendo as contas com a sua configuração. Isso pode levar alguns minutos.',{titulo:'Recalculando os seus impostos',faz:'gb-reler',botao:'Atualizar'}):'',
+    d.recalculation==='failed'?ui.faixa('danger','O último recálculo falhou no Grana IR. Se continuar assim, fale com suporte@grana.capital.'):'',
+    !d.divergent?'':d.review_requested?ui.faixa('info','Revisão pedida. O Grana IR avisa quando estiver pronta.',{titulo:'Checagem de carteira'})
+      :ui.faixa('warning','Há diferenças entre as suas operações e a posição informada pela B3.',{titulo:'Checagem de carteira',faz:'revisao',botao:'Pedir revisão'}),
+    abre?editar(d.setup):resumo(d)]},
+  contexto:d=>{const S=d.setup; return {ano:S?S.year:null,confirmada:d.locked,recalculo:d.recalculation,divergente:d.divergent,falta:S?{prejuizos:!cheio(S),posicoes:semPreco(S.positions),aquisicoes:semPreco(S.later)}:null}},
+  acoes:{
+    ano:async(b,k)=>{const antes=ano; ano=+k; if(await pag.reler(true)) GB.ir('',{ano},{trocar:true}); else{ano=antes; ui.explicar(b,'Não consegui ler este ano agora. Tente de novo.')}},
+    abrir:(b,k)=>{abre=k; total=false; pag.redesenhar(); scrollTo(0,0)},
+    modo:(b,k)=>{const L=pag.dados.setup[abre], v=L.map((p,i)=>medio(p,val($('#p_'+i).value))); total=!!k; pag.redesenhar(); L.forEach((p,i)=>{$('#p_'+i).value=br(mostra(p,v[i]))}); notas(pag.dados)},
+    salvar:async(b,k)=>{const S=pag.dados.setup, q={year:S.year}; let nome='save_loss';
+      if(k==='loss'){q.loss=Object.fromEntries(PERDAS.map(([x])=>[x,val($('#v_'+x).value)])); if(!cheio(q)) return ui.explicar(b,'Preencha os três valores, assim: 1.234,56. Sem prejuízo, digite 0.')}
+      else{nome=k==='later'?'save_later_positions':'save_positions'; q.items=[];
+        for(const [i,p] of S[k].entries()){const t=$('#p_'+i).value.trim(); if(!t) continue; const price=medio(p,val(t)); if(price==null) return ui.explicar(b,'Confira o valor de '+p.id.toUpperCase()+'. Escreva assim: 1.234,56');
+          if(price!==p.price) q.items.push({id:p.id,broker:p.broker,date:p.date,price})}
+        if(!q.items.length) return ui.explicar(b,'Nenhum valor mudou.')}
+      if(await GB.fazer(b,nome,q,{indo:'Salvando…'})){abre=''; pag.redesenhar()}},
+    confirmar:b=>GB.fazer(b,'confirm_setup',{year:pag.dados.setup.year},{indo:'Confirmando…'}),
+    revisao:b=>GB.fazer(b,'request_review',{})}});
 </script>
