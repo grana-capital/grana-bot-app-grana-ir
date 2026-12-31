@@ -1,217 +1,125 @@
-<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header,Chip,ProgressBar,SearchField,TextField,BottomSheet,FeatureList,RadioGroup icones=interface -->
+<!-- gb:pagina pecas=FeatureList,ProgressBar -->
 <style>
-/* shared:start (same block in every page) */
-/* only where things go: color, type and corners come from the design system pieces */
-.gb-vivo:not(.velho){display:none}
-html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
-.ir :is(ul,ol){margin:0;padding-left:0}.ir .ds-row b{overflow-wrap:normal}
-.ir,.ir-pilha{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-content:start}
-.ir{max-width:1200px;margin:0 auto}.ir[data-ler]{max-width:720px}
-.ir section{margin-top:0}.ir p+p{margin-top:0}
-.ir h2{margin:0;font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
-.ir h3{margin:0;font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large);color:var(--ds-text)}
-.ir .ir-bom{color:var(--ds-text-success)}.ir .ir-mal{color:var(--ds-text-danger)}.ir .ir-at{color:var(--ds-text-warning)}
-.ir .ir-leg{font:var(--ds-type-body-small);letter-spacing:var(--ds-tracking-body-small);color:var(--ds-text-subtlest)}
-.ir #fE:empty,.ir #fR:empty{display:none}
-.ir-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-8) var(--ds-space-12)}
-.ir-acoes{display:flex;flex-direction:column;gap:var(--ds-space-8)}
-.ir-faixa{display:flex;gap:var(--ds-space-8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--gb-margem));padding:var(--ds-space-6) var(--gb-margem)}
-.ir-dois{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16)}.ir-dois>.ds-card>.ir-acoes:last-child{margin-top:auto}
-.ir-linhas>*+*{border-top:var(--ds-stroke-thin) solid var(--ds-border-subtle)}
-.ir summary{cursor:pointer;list-style:none}.ir summary::-webkit-details-marker{display:none}
-.ir-seta{display:inline-flex;flex:none;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
-.ir details[open]>summary>.ir-seta{transform:rotate(180deg)}
-.ir-dentro{padding:0 var(--ds-space-16) var(--ds-space-16)}
-.ir-mais>summary{display:flex;align-items:center;gap:var(--ds-space-6);min-height:44px;font:var(--ds-type-label-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text)}
-.ir-mais>div{display:grid;gap:var(--ds-space-12);padding-top:var(--ds-space-8);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtle)}
-.ir-janela{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ds-text)}.ir-janela::backdrop{background:none}
-@media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
-/* shared:end */
-.ir-lay{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-items:start}
-.ir-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--ds-space-24)}.ir-nums>div{display:grid;gap:var(--ds-space-10);align-content:start}
-.ir-qr{display:block;width:200px;height:200px;margin:0 auto;padding:var(--ds-space-12);background:#fff;image-rendering:pixelated}
-.ir-valor{display:grid;justify-items:end;flex:none}
-@media(min-width:840px){.ir-lay{grid-template-columns:232px minmax(0,1fr);gap:var(--ds-space-24)}#meses[data-lado]{max-height:70vh;overflow:auto;scrollbar-width:thin}.ir-lado{position:sticky;top:var(--ds-space-16)}}
+.gb-pg .bom{color:var(--ds-text-success)}.gb-pg .at{color:var(--ds-text-warning)}.gb-pg .mal{color:var(--ds-text-danger)}
+.lay{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-items:start}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--ds-space-24)}.nums>div{display:grid;gap:var(--ds-space-10);align-content:start}
+.valor{display:grid;justify-items:end;flex:none}
+@media(min-width:840px){.lay{grid-template-columns:232px minmax(0,1fr);gap:var(--ds-space-24)}#meses[data-lado]{max-height:70vh;overflow:auto;scrollbar-width:thin}.lado{position:sticky;top:var(--ds-space-16)}}
 </style>
-<div class="ds ir">
-<div class="ds-titulo"><div><h1>Imposto de Renda Mensal</h1></div></div>
-<div id="corpo" class="ir-pilha"></div>
-<dialog id="folha" class="ir-janela" aria-modal="true" aria-labelledby="fT"></dialog>
-</div>
 <script>
-/* shared:start (same block in every page) */
-const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
-const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
-const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
-/* Design system pieces. W(): on a computer they take mouse sizes */
-const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'', IC=(window.GB_ICONES||{}).interface||{};
-const I=(n,s=20)=>`<span class="ds-icon" aria-hidden="true" style="width:${s}px;height:${s}px">${IC[n]||''}</span>`, SETA=`<span class="ir-seta">${I('abrir',16)}</span>`;
-const btn=(t,d,v='secondary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block${W()} data-do="${d}" ${x}>${t}</button>`;
-const acoes=(...b)=>`<div class="ir-acoes">${b.join('')}</div>`, tag=(t,tom='neutral')=>`<span class="ds-tag" data-tone="${tom}">${esc(t)}</span>`;
-const card=(h,x='')=>`<section class="ds-card" data-padding="md" ${x}>${h}</section>`, topo=(a,b)=>`<div class="ir-topo"><h2>${a}</h2>${b||''}</div>`;
-const din=(v,t='')=>`<span class="ds-money"${t?` data-size="${t}"`:''}>${R(v)}</span>`;
-const fatos=a=>`<dl class="ds-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd class="ds-num">${v}</dd></div>`).join('')}</dl>`;
-const mais=(t,h)=>`<details class="ir-mais"><summary>${t}${SETA}</summary><div>${h}</div></details>`;
-const chip=(t,d,k,on,x='')=>`<button type="button" class="ds-chip" data-size="sm"${W()} data-do="${d}" data-k="${esc(k)}" aria-pressed="${!!on}" ${x}><span>${esc(t)}</span></button>`;
-const seg=(r,d,ops,v)=>`<div class="ds-seg" role="radiogroup" aria-label="${r}"${W()} style="--n:${ops.length};--i:${ops.findIndex(o=>o[0]===v)}">${ops.map(([k,t])=>`<button type="button" role="radio" aria-checked="${k===v}" tabindex="${k===v?0:-1}" data-do="${d}" data-k="${k}">${t}</button>`).join('')}</div>`;
-const campoBusca=(t,v)=>`<div class="ds-busca" role="search"${W()}>${I('buscar')}<input type="search" id="busca" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></div>`;
-const faixa=(tom,t,d,b,tit)=>`<aside class="ds-banner" data-tone="${tom}" role="status">${I({warning:'atencao',danger:'erro',success:'concluido'}[tom]||'informacao')}<div>${tit?`<b>${tit}</b>`:''}<p>${t}</p>${d?`<button type="button" class="ds-banner-acao" data-do="${d}">${b}</button>`:''}</div></aside>`;
-const bloco=(t,p,b,ic='informacao')=>`<section class="ds-vazio"><span>${I(ic,26)}</span><h2>${esc(t)}</h2><p>${esc(p)}</p>${b||''}</section>`;
-const CARREGA=`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando…</span><div class="ir-pilha" aria-hidden="true"><span class="ds-skeleton" data-shape="block" style="width:100%;height:150px"></span><span class="ds-skeleton" data-shape="block" style="width:100%;height:220px"></span></div></div>`;
-const REDO=btn('Carregar novamente','reler').replace(' data-block','');
-/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
-let parada=d=>{
-  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.',btn('Abrir Apps','apps','primary').replace(' data-block',''),'link');
-  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.',btn('Vincular a B3','b3','primary').replace(' data-block',''),'link');
-  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO,'atualizar');
-  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO,'erro');
-  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO,'erro');
-  return ''};
-/* one notice at a time: the most serious first */
-const avisos=d=>d.b3_expired?faixa('warning','A permissão da B3 venceu e os números podem estar velhos.','b3','Renovar a permissão')
-  :d.setup_incomplete?faixa('warning','Ainda falta um passo para você ter a sua Carteira totalmente configurada.','configurar','Continuar configuração','Configuração de Carteira')
-  :d.b3_late?faixa('info','Instabilidade na B3: dados serão atualizados assim que normalizar.'):'';
-const trava=(b,on,t)=>{b.disabled=on; b.toggleAttribute('data-off',on); if(t!=null) b.textContent=t};
-const erroF='<p id="fE" class="ir-mal" role="alert"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
-/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
-async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo||'Aguarde…'); diz(''); let r;
-  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
-  if(b.isConnected) trava(b,false,t);
-  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
-document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
-const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
-new MutationObserver(aVista).observe($('#corpo'),{childList:true});
-let D=null, visto='';
-let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
-const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
-const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO,'sem-internet'); GB.contexto({erro:'a página não conseguiu falar com o app'})};
-const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
-let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
-const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
-/* shared:end */
-const FONTE='taxes', CACHE={};
-let mes=/^20\d{2}-\d{2}$/.test(GB.params.mes)?GB.params.mes:'', filtro='all', busca='', vez=0;
-const SINAL={blocked:['seguro','','bloqueado pelo plano'],paid:['confirmar','ir-bom','pago'],informed:['confirmar','ir-bom','pagamento informado'],exempt:['confirmar','','sem cobrança'],accumulates:['confirmar','','acumula'],open:['horario','','em aberto'],
-  requested:['horario','ir-at','em revisão'],pending:['horario','ir-at','pagamento pendente'],to_pay:['atencao','ir-at','a pagar'],checking:['horario','ir-at','em conferência'],failed:['erro','ir-mal','falhou'],expired:['erro','ir-mal','expirada'],canceled:['erro','ir-mal','cancelada'],unknown:['ajuda','ir-at','não conferido']};
-const M=()=>D.months.find(m=>m.month===mes);
-const seguinte=m=>{const [y,n]=m.split('-').map(Number); return mesNome(n===12?(y+1)+'-01':y+'-'+String(n+1).padStart(2,'0'))};
-const erroP='<p class="ir-mal" data-erro role="alert"></p>';
-const itens=d=>d.items&&d.items.length?fatos([...d.items.map(i=>[esc(i.text),R(i.value)]),['Total do DARF',R(d.value)]]):'';
+const {html,ui}=GB, $=s=>document.querySelector(s), R=v=>v==null?'Em revisão':GB.reais(v), din=(v,t)=>ui.dinheiro(v==null?'Em revisão':v,t), CACHE={};
+const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', pct=(v,d=1)=>v==null?'—':GB.pct(v*100,d), qtd=(v,d=2)=>v==null?'—':GB.num(v,v%1?d:0);
+const nomeMes=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
+const seguinte=m=>{const [y,n]=m.split('-').map(Number); return nomeMes(n===12?(y+1)+'-01':y+'-'+String(n+1).padStart(2,'0'))};
+const fechar=(t='Fechar')=>ui.botao(t,'gb-fechar',{tipo:'text'}), principal=(t,faz,k)=>ui.botao(t,faz,{k,tipo:'primary'});
+let mes=/^20\d{2}-\d{2}$/.test(GB.params.mes)?GB.params.mes:'', filtro='all', busca='', vez=0, rolou=null;
+const M=()=>pag.dados.months.find(m=>m.month===mes);
+const SINAL={blocked:['seguro','','bloqueado pelo plano'],paid:['confirmar','bom','pago'],informed:['confirmar','bom','pagamento informado'],exempt:['confirmar','','sem cobrança'],accumulates:['confirmar','','acumula'],open:['horario','','em aberto'],
+  requested:['horario','at','em revisão'],pending:['horario','at','pagamento pendente'],to_pay:['atencao','at','a pagar'],checking:['horario','at','em conferência'],failed:['erro','mal','falhou'],expired:['erro','mal','expirada'],canceled:['erro','mal','cancelada'],unknown:['ajuda','at','não conferido']};
+const sinal=(k,cor=true)=>{const s=SINAL[k.state]; return s?html`<span class="${cor?s[1]:''}" style="display:inline-flex">${ui.icone(s[0],16)}<span class="ds-so-leitor">, ${s[2]}</span></span>`:''};
+const itens=d=>d.items&&d.items.length?ui.fatos([...d.items.map(i=>[i.text,R(i.value)]),['Total do DARF',R(d.value)]]):'';
+/* what the month needs from the person */
 function situacao(m){
-  const d=m.darf||{}, n=mesNome(m.month), t=(h,p,...b)=>'<h3>'+h+'</h3>'+(p?'<p>'+p+'</p>':'')+(b.filter(Boolean).length?acoes(...b.filter(Boolean)):'');
-  const venceu=d.fees_until&&new Date(d.fees_until)<new Date();
-  const pagar=m.state==='pending'?btn('Ver código de pagamento','codigo','primary'):venceu?btn('Atualizar valores','reler','primary'):d.automatic&&!(d.methods||[]).length?'':btn(d.automatic?'Pagar DARF':'Pedir a cobrança','pagar','primary'), ja=d.can_inform?btn('Já paguei este DARF','informar'):'';
+  const d=m.darf||{}, n=nomeMes(m.month), diz=(h,p,...b)=>html`<h3>${h}</h3>${p?html`<p>${p}</p>`:''}${b.filter(Boolean).length?ui.acoes(b):''}`;
+  const venceu=d.fees_until&&new Date(d.fees_until)<new Date(), ja=d.can_inform?ui.botao('Já paguei este DARF','informar'):'';
+  const pagar=m.state==='pending'?principal('Ver código de pagamento','codigo'):venceu?principal('Atualizar valores','gb-reler'):d.automatic&&!(d.methods||[]).length?'':principal(d.automatic?'Pagar DARF':'Pedir a cobrança','pagar');
   switch(m.state){
-    case 'open': return t('Mês em aberto','O imposto gerado em '+n+' só é pago em '+seguinte(m.month)+'. Por favor, aguarde a virada do mês.');
-    case 'checking': return t('IR em validação','Você poderá pagar a partir do dia '+dm(m.pay_from)+', depois que todas as operações do mês forem confirmadas pela B3.');
-    case 'exempt': return t('Isento de cobrança no mês');
-    case 'accumulates': return t('Ainda não dá para pagar','A Receita Federal só aceita pagamentos de DARF a partir de R$ 10. Este valor será acumulado e somado nos cálculos dos próximos meses.');
-    case 'paid': return '<div>'+tag('IR pago','success')+'</div>'+itens(d)+(d.receipt==='ready'?acoes(btn('Baixar comprovante','comprovante')):d.receipt==='ask'?acoes(btn('Pedir comprovante','pedeComp')):d.receipt==='waiting'?'<p>Aguardando o comprovante. O Grana IR avisa quando ele estiver pronto.</p>':'')+erroP;
-    case 'requested': return t('Fatura em revisão','O Grana está analisando o seu pedido de pagamento.');
-    case 'unknown': return t('Não consegui conferir a cobrança','Este mês já tem uma cobrança. Confira no Grana IR se ela foi paga.',ja);
-    case 'informed':{const i=m.informed||{amount:0}; return '<div>'+tag('Pagamento informado','success')+'</div><p>Informado '+esc(i.by)+' em '+dmy(i.at)+': '+R(i.amount)+'.'
-      +(i.divergence&&!i.corrected?i.divergence==='lower'?' O valor é menor que o calculado pelo Grana. Pode ser preciso pagar a diferença.':' O valor é maior que o calculado pelo Grana. Pode ser possível pedir restituição.':'')
-      +(d.accumulated_in?' Este mês entrou no DARF de '+esc(mesNome(d.accumulated_in,1))+'.':'')+'</p>'+(d.accumulated_in?'':acoes(btn('Remover pagamento informado','remover')))}
     case 'none': return '';
-    default:{const h={pending:'Pagamento pendente',expired:'Cobrança expirada',canceled:'Cobrança cancelada',failed:'A cobrança falhou'}[m.state]||'DARF a pagar';
-      return '<h3>'+h+'</h3><p>'+(d.due?'Vencimento: '+dmy(d.due)+'. ':'')+esc(GB.valor(d.late||''))+'</p>'+itens(d)+acoes(...[pagar,ja].filter(Boolean))}}}
+    case 'open': return diz('Mês em aberto','O imposto gerado em '+n+' só é pago em '+seguinte(m.month)+'. Por favor, aguarde a virada do mês.');
+    case 'checking': return diz('IR em validação','Você poderá pagar a partir do dia '+dm(m.pay_from)+', depois que todas as operações do mês forem confirmadas pela B3.');
+    case 'exempt': return diz('Isento de cobrança no mês');
+    case 'accumulates': return diz('Ainda não dá para pagar','A Receita Federal só aceita pagamentos de DARF a partir de R$ 10. Este valor será acumulado e somado nos cálculos dos próximos meses.');
+    case 'requested': return diz('Fatura em revisão','O Grana está analisando o seu pedido de pagamento.');
+    case 'unknown': return diz('Não consegui conferir a cobrança','Este mês já tem uma cobrança. Confira no Grana IR se ela foi paga.',ja);
+    case 'paid': return html`<div>${ui.selo('IR pago','success')}</div>${itens(d)}${d.receipt==='ready'?ui.acoes(ui.botao('Baixar comprovante','comprovante')):d.receipt==='ask'?ui.acoes(ui.botao('Pedir comprovante','pedeComp'))
+      :d.receipt==='waiting'?html`<p>Aguardando o comprovante. O Grana IR avisa quando ele estiver pronto.</p>`:''}`;
+    case 'informed':{const i=m.informed||{amount:0}; return html`<div>${ui.selo('Pagamento informado','success')}</div><p>Informado ${i.by} em ${dmy(i.at)}: ${R(i.amount)}.${i.divergence&&!i.corrected?i.divergence==='lower'
+        ?' O valor é menor que o calculado pelo Grana. Pode ser preciso pagar a diferença.':' O valor é maior que o calculado pelo Grana. Pode ser possível pedir restituição.':''}${d.accumulated_in?' Este mês entrou no DARF de '+nomeMes(d.accumulated_in,1)+'.':''}</p>
+      ${d.accumulated_in?'':ui.acoes(ui.botao('Remover pagamento informado','remover'))}`}
+    default: return html`<h3>${{pending:'Pagamento pendente',expired:'Cobrança expirada',canceled:'Cobrança cancelada',failed:'A cobrança falhou'}[m.state]||'DARF a pagar'}</h3>
+      <p>${d.due?'Vencimento: '+dmy(d.due)+'. ':''}${GB.valor(d.late||'')}</p>${itens(d)}${ui.acoes(pagar,ja)}`}}
 function otimiza(m){const o=m.optimization; if(!o||!o.sell.length||!['ready','in_progress'].includes(o.status)) return '';
   const on=o.status==='in_progress', hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}); if(!on&&o.deadline&&o.deadline<hoje) return '';
-  const ops=v=>fatos(o.sell.map(x=>[v+' '+esc(x.symbol),GB.num(x.quantity,x.quantity%1?2:0)]));
-  return card(topo('Otimizador de IR',on?tag('Sugestão guardada','warning'):'')+'<p>De '+R(o.tax)+' para <b>'+R(o.target)+'</b>: economia de '+R(o.tax-o.target)+'.</p><p>O Grana IR sugere vender posições com prejuízo para reduzir o imposto do mês.'+(o.deadline?' Dá para fazer até '+dm(o.deadline)+'.':'')+(on&&o.started?' Guardada em '+dm(o.started)+'.':'')+'</p>'
-    +mais('Ver as operações','<h3>Passo 1: vender</h3>'+ops('Vender')+'<h3>Passo 2: recomprar, se quiser manter</h3><p>Espere pelo menos 1 dia depois da venda, para não virar Day Trade.</p>'+ops('Comprar'))
-    +'<p data-legenda>As operações você faz na sua corretora. Nada é vendido ou comprado por aqui.</p>'+erroP
-    +(on?acoes(btn('Já concluí as operações','otim','primary','data-k="complete"'),btn('Desistir','otim','secondary','data-k="cancel"')):acoes(btn('Vou fazer as operações','otim','primary','data-k="start"'))))}
+  const ops=v=>ui.fatos(o.sell.map(x=>[v+' '+x.symbol,qtd(x.quantity)]));
+  return ui.cartao({titulo:'Otimizador de IR',selo:on?ui.selo('Sugestão guardada','warning'):'',corpo:html`<p>De ${R(o.tax)} para <b>${R(o.target)}</b>: economia de ${R(o.tax-o.target)}.</p>
+    <p>O Grana IR sugere vender posições com prejuízo para reduzir o imposto do mês.${o.deadline?' Dá para fazer até '+dm(o.deadline)+'.':''}${on&&o.started?' Guardada em '+dm(o.started)+'.':''}</p>
+    ${ui.mais('Ver as operações',html`<h3>Passo 1: vender</h3>${ops('Vender')}<h3>Passo 2: recomprar, se quiser manter</h3><p>Espere pelo menos 1 dia depois da venda, para não virar Day Trade.</p>${ops('Comprar')}`)}
+    <p data-legenda>As operações você faz na sua corretora. Nada é vendido ou comprado por aqui.</p>`,
+    acoes:on?[principal('Já concluí as operações','otim','complete'),ui.botao('Desistir','otim',{k:'cancel'})]:[principal('Vou fazer as operações','otim','start')]})}
 function isento(m){const v=m.stock_sales, L=20000, passou=v>L, q=Math.max(0,Math.min(100,v/L*100));
-  return card(topo('Isentômetro',tag(passou?'Não isento':m.current?'Sujeito à Isenção':'Isento',passou?'danger':m.current?'neutral':'success'))+'<p>Vendas de ações (Swing Trade)</p>'+din(v)
-   +'<div class="ds-progress" role="progressbar" aria-label="Vendas no mês, do limite de R$ 20.000,00" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(q)+'" data-size="md" data-tone="'+(passou?'danger':'brand')+'"><i style="width:'+q+'%"></i></div><p data-legenda>Limite do mês: R$ 20.000,00</p>'
-   +'<p>Vendendo menos de R$ 20 mil no mês em operações comuns de ações, você não paga IR sobre o lucro delas.</p>')}
-const sinal=k=>{const s=SINAL[k.state]; return s?'<span class="'+s[1]+'" style="display:inline-flex">'+I(s[0],16)+'<span class="ds-so-leitor">, '+s[2]+'</span></span>':''};
-function meses(){const L=[...D.months].reverse();
-  return LARGO()?'<div class="ds-list ir-lado" data-tone="card"><div class="ds-list-linhas" id="meses" data-lado>'+L.map(k=>'<button type="button" class="ds-row" data-tone="default" data-toca data-do="mes" data-m="'+k.month+'"'+(k.month===mes?' aria-current="true"':'')+'><span class="ds-row-texto"><b>'+esc(GB.mes(k.month))+'</b></span>'+sinal(k)+'</button>').join('')+'</div></div>'
-   :'<div class="ir-faixa" id="meses">'+L.map(k=>'<button type="button" class="ds-chip" data-size="sm" data-do="mes" data-m="'+k.month+'" aria-pressed="'+(k.month===mes)+'"><span>'+esc(GB.mes(k.month))+'</span>'+(k.month===mes?sinal(k).replace(/class="ir-\w+"/,''):sinal(k))+'</button>').join('')+'</div>'}
-function desenhar(){
-  if(!D.months.length){$('#corpo').innerHTML=avisos(D)+bloco('Nenhum mês disponível','Quando o Grana IR calcular o seu primeiro mês, ele aparece aqui.','','agenda'); return}
-  if(!M()) mes=D.months[D.months.length-1].month;
-  const m=M(), prev=m.current||m.pay_from, rol=$('#meses'), x=rol?rol.scrollLeft:null, y=rol?rol.scrollTop:0;
-  let h=avisos(D)+'<div class="ir-lay"><nav aria-label="Meses">'+meses()+'</nav><div class="ir-pilha"><h2>'+esc(mesNome(mes,1))+'</h2>';
-  if(m.state==='blocked') h+=card('<h3>'+esc(m.blocked.title||'Desbloqueie as suas informações')+'</h3><ul class="ds-fatos">'+m.blocked.perks.map(p=>'<li>'+I('confirmar',21)+'<span>'+esc(p)+'</span></li>').join('')+'</ul>'+acoes(btn('Ver planos','conta','primary')));
-  else h+='<div class="ir-dois">'+card(topo(prev?'Previsão':'Total',m.current?tag('Mês em aberto'):'')+din(m.total)
-     +(D.updated?'<p data-legenda>Calculado após atualização da B3 em '+dm(D.updated)+'</p>':'')+situacao(m)
-     +mais('Detalhes do cálculo','<h3>Prejuízo acumulado</h3>'+fatos([['Swing Trade',R(m.loss.swing)],['Day Trade',R(m.loss.day)],['FIIs/Fiagros',R(m.loss.fii)]])
-     +'<h3>Imposto do mês</h3>'+fatos([['Swing Trade',R(m.tax.swing)],['Day Trade',R(m.tax.day)],['FIIs/Fiagros',R(m.tax.fii)]])
-     +'<h3>Imposto Retido na Fonte</h3>'+fatos([['Swing Trade + Day Trade',R(m.withheld.swing_day)],['FIIs/Fiagros',R(m.withheld.fii)]])))+isento(m)+'</div>'+otimiza(m)
-     +(!m.reconciled&&!m.current?faixa('info','Seus dados fornecidos pela B3 estão sendo revisados pela equipe do Grana.','','','Checagem de Carteira'):'')+'<div class="ir-pilha" id="ops"></div>';
-  $('#corpo').innerHTML=h+'</div></div>';
-  const n=$('#meses'); if(x!==null){n.scrollLeft=x; n.scrollTop=y}
-  if(m.state!=='blocked') operacoes(); else contexto()}
-function contexto(){const m={...M()}, o=CACHE[mes]; GB.contexto({mes,imposto:m,resultado:o&&!o.error?{tributavel:o.taxable,isento:o.exempt,operacoes:(o.lines||[]).slice(0,20).map(l=>[l.date,l.symbol,l.result,l.situation])}:null})}
+  return ui.cartao({titulo:'Isentômetro',selo:ui.selo(passou?'Não isento':m.current?'Sujeito à Isenção':'Isento',passou?'danger':m.current?'neutral':'success'),corpo:html`<p>Vendas de ações (Swing Trade)</p>${din(v)}
+    <div class="ds-progress" role="progressbar" aria-label="Vendas no mês, do limite de R$ 20.000,00" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(q)}" data-size="md" data-tone="${passou?'danger':'brand'}"><i style="width:${q}%"></i></div>
+    <p data-legenda>Limite do mês: R$ 20.000,00</p><p>Vendendo menos de R$ 20 mil no mês em operações comuns de ações, você não paga IR sobre o lucro delas.</p>`})}
+const tres=(o,a=['Swing Trade','Day Trade','FIIs/Fiagros'])=>ui.fatos([[a[0],R(o.swing)],[a[1],R(o.day)],[a[2],R(o.fii)]]);
+const total=(d,m)=>ui.cartao({titulo:m.current||m.pay_from?'Previsão':'Total',selo:m.current?ui.selo('Mês em aberto'):'',corpo:html`${din(m.total)}${d.updated?html`<p data-legenda>Calculado após atualização da B3 em ${dm(d.updated)}</p>`:''}${situacao(m)}
+  ${ui.mais('Detalhes do cálculo',html`<h3>Prejuízo acumulado</h3>${tres(m.loss)}<h3>Imposto do mês</h3>${tres(m.tax)}<h3>Imposto Retido na Fonte</h3>${ui.fatos([['Swing Trade + Day Trade',R(m.withheld.swing_day)],['FIIs/Fiagros',R(m.withheld.fii)]])}`)}`});
+function meses(d){const L=[...d.months].reverse();
+  return innerWidth>=840?html`<div class="ds-list lado" data-tone="card"><div class="ds-list-linhas" id="meses" data-lado>${L.map(k=>html`<button type="button" class="ds-row" data-tone="default" data-toca data-do="mes" data-k="${k.month}"${k.month===mes?html` aria-current="true"`:''}><span class="ds-row-texto"><b>${GB.mes(k.month)}</b></span>${sinal(k)}</button>`)}</div></div>`
+    :html`<div class="gb-fita" id="meses">${L.map(k=>html`<button type="button" class="ds-chip" data-size="sm" data-do="mes" data-k="${k.month}" aria-pressed="${(k.month===mes)+''}"><span>${GB.mes(k.month)}</span>${sinal(k,k.month!==mes)}</button>`)}</div>`}
+function desenhar(d){
+  if(!d.months.length) return [ui.aviso(d.notice),ui.vazio({titulo:'Nenhum mês disponível',texto:'Quando o Grana IR calcular o seu primeiro mês, ele aparece aqui.',icone:'agenda'})];
+  let m=d.months.find(x=>x.month===mes); if(!m){m=d.months[d.months.length-1]; mes=m.month}
+  const e=$('#meses'); rolou=e&&[e.scrollLeft,e.scrollTop];
+  return [ui.aviso(d.notice),html`<div class="lay"><nav aria-label="Meses">${meses(d)}</nav><div class="gb-pilha"><h2>${nomeMes(mes,1)}</h2>${m.state==='blocked'
+    ?ui.cartao({titulo:m.blocked.title||'Desbloqueie as suas informações',corpo:html`<ul class="ds-fatos">${m.blocked.perks.map(p=>html`<li>${ui.icone('confirmar',21)}<span>${p}</span></li>`)}</ul>`,acoes:[principal('Ver planos','gb-ir','conta')]})
+    :[ui.grade(total(d,m),isento(m)),otimiza(m),!m.reconciled&&!m.current?ui.faixa('info','Seus dados fornecidos pela B3 estão sendo revisados pela equipe do Grana.',{titulo:'Checagem de Carteira'}):'',html`<div class="gb-pilha" id="ops"></div>`]}</div></div>`]}
+function contexto(d){const m=d.months.find(x=>x.month===mes), o=CACHE[mes]; return {mes,imposto:m,resultado:o?{tributavel:o.taxable,isento:o.exempt,operacoes:(o.lines||[]).slice(0,20).map(l=>[l.date,l.symbol,l.result,l.situation])}:null}}
+/* the month's operations come in a second read, kept while the page is open */
 async function operacoes(){
-  const k=mes, n=++vez, e=$('#ops'); if(CACHE[k]) return pintar();
-  e.innerHTML='<h2>Resultado do mês</h2>'+CARREGA; contexto();
+  const k=mes, n=++vez; if(!$('#ops')) return; if(CACHE[k]) return pintar();
+  $('#ops').innerHTML=html`<h2>Resultado do mês</h2>${ui.carregando}`;
   const r=await GB.servico('tax_events',{month:k}).catch(()=>({error:{}})); if(n!==vez||k!==mes||!$('#ops')) return;
-  if(r.connected===false) return ler();
-  if(r.error){$('#ops').innerHTML='<h2>Resultado do mês</h2>'+faixa('danger','Algo deu errado ao carregar os Resultados do mês.','ops','Carregar novamente'); return}
-  CACHE[k]=r; pintar()}
+  if(r.connected===false) return pag.reler(true);
+  if(r.error){$('#ops').innerHTML=html`<h2>Resultado do mês</h2>${ui.faixa('danger','Algo deu errado ao carregar os Resultados do mês.',{faz:'ops',botao:'Carregar novamente'})}`; return}
+  CACHE[k]=r; pintar(); GB.contexto(contexto(pag.dados))}
 const SEL={taxable:'Tributável',exempt:'Isenta',loss:'Prejuízo a compensar'};
-function pintar(){const o=CACHE[mes], m=M(), e=$('#ops'); contexto();
-  const t='<h2>'+(m.current?'Resultado parcial do mês':'Resultado do mês')+'</h2>'; if(o.blocked){e.innerHTML=t+card('<p>O seu plano no Grana IR não mostra as operações deste mês.</p>'); return}
-  const q=(n,x,so)=>'<div><p style="margin:0">'+n+'</p>'+din(x.total,'sm')+(so?'<p class="ir-leg">Só vendas de ações em Swing Trade podem ser isentas.</p>':fatos([['Swing Trade',R(x.swing)],['Day Trade',R(x.day)],['FII/Fiagro',R(x.fii)]]))+'</div>';
-  e.innerHTML=t+card('<div class="ir-nums">'+q('Resultado tributável',o.taxable)+q('Resultado isento',o.exempt,1)+'</div>')+topo('Operações',o.lines.length?btn('Baixar planilha','csv','text').replace(' data-block',''):'')+campoBusca('Buscar ativo',busca)+'<div class="ir-faixa">'
-    +[['all','Todas'],['taxable','Tributáveis'],['exempt','Isentas'],['loss','Prejuízos']].map(([k,n])=>chip(n,'filtro',k,filtro===k)).join('')+'</div><div id="lista"></div>'; lista()}
-function lista(){const o=CACHE[mes], b=busca.trim().toUpperCase(), v=o.lines.filter(l=>(filtro==='all'||l.situation===filtro)&&(!b||l.symbol.toUpperCase().includes(b)));
-  $('#lista').innerHTML=v.length?'<div class="ds-list" data-tone="card"><div class="ds-list-linhas ir-linhas">'+v.map(l=>'<details><summary class="ds-row" data-tone="default" data-dois data-toca><span class="ds-row-texto"><b>'+esc(l.symbol)+'</b><small>'+esc(l.type)+' · '+esc(l.operation)+' · '+dm(l.date)+'</small></span><span class="ir-valor"><span class="ds-money" data-size="inline"'+(l.result>0?' data-in':'')+'>'+R(l.result)+'</span><small>'+(l.predicted&&l.situation==='exempt'?'Sujeito à Isenção':SEL[l.situation]||'')+'</small></span>'+SETA+'</summary><div class="ir-dentro">'
-    +fatos([['Quantidade',l.quantity==null?'—':GB.num(l.quantity,l.quantity%1?2:0)],['Preço',R(l.price)],['Preço médio',R(l.average_price)],['Valor bruto',R(l.gross)],['Taxas',R(l.fees)],['Total líquido',R(l.net)],['Alíquota',P(l.rate,l.rate*100%1?1:0)],['Imposto',R(l.tax)]])+'</div></details>').join('')+'</div></div>'
-   :card('<p>'+(b?'Nenhuma operação encontrada para “'+esc(busca.trim())+'”':filtro==='all'?'Nenhuma operação geradora de IR':'Nenhuma operação deste tipo no mês')+'</p>')}
+function pintar(){const o=CACHE[mes], t=html`<h2>${M().current?'Resultado parcial do mês':'Resultado do mês'}</h2>`;
+  if(o.blocked){$('#ops').innerHTML=html`${t}${ui.cartao({corpo:html`<p>O seu plano no Grana IR não mostra as operações deste mês.</p>`})}`; return}
+  $('#ops').innerHTML=html`${t}${ui.cartao({corpo:html`<div class="nums"><div><p>Resultado tributável</p>${din(o.taxable.total,'sm')}${tres(o.taxable,['Swing Trade','Day Trade','FII/Fiagro'])}</div>
+      <div><p>Resultado isento</p>${din(o.exempt.total,'sm')}${ui.nota('Só vendas de ações em Swing Trade podem ser isentas.')}</div></div>`})}
+    <div class="gb-topo"><h2>Operações</h2>${o.lines.length?ui.botao('Baixar planilha','csv',{tipo:'text',cheio:false}):''}</div>${ui.busca({id:'busca',rotulo:'Buscar ativo',valor:busca})}
+    ${ui.fita([['all','Todas'],['taxable','Tributáveis'],['exempt','Isentas'],['loss','Prejuízos']].map(([k,n])=>ui.chip(n,'filtro',{k,ligado:filtro===k})))}<div id="lista"></div>`; lista()}
+function lista(){const b=busca.trim().toUpperCase(), v=CACHE[mes].lines.filter(l=>(filtro==='all'||l.situation===filtro)&&(!b||l.symbol.toUpperCase().includes(b)));
+  $('#lista').innerHTML=ui.lista({vazio:b?'Nenhuma operação encontrada para “'+busca.trim()+'”':filtro==='all'?'Nenhuma operação geradora de IR':'Nenhuma operação deste tipo no mês',itens:v.map((l,i)=>({titulo:l.symbol,texto:l.type+' · '+l.operation+' · '+dm(l.date),abre:'op'+i,
+    valor:html`<span class="valor"><span class="ds-money" data-size="inline"${l.result>0?html` data-in`:''}>${R(l.result)}</span><small>${l.predicted&&l.situation==='exempt'?'Sujeito à Isenção':SEL[l.situation]||''}</small></span>`,
+    dentro:ui.fatos([['Quantidade',qtd(l.quantity)],['Preço',R(l.price)],['Preço médio',R(l.average_price)],['Valor bruto',R(l.gross)],['Taxas',R(l.fees)],['Total líquido',R(l.net)],['Alíquota',pct(l.rate,l.rate*100%1?1:0)],['Imposto',R(l.tax)]])}))})}
 document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value; lista()}});
-const F=$('#folha'), abre=(t,p,meio,...b)=>{F.innerHTML='<div class="ds-folha-fundo"'+W()+'><div class="ds-folha" data-camada><i></i><header><div><h2 id="fT">'+t+'</h2><p>'+p+'</p></div></header>'+(meio?'<div class="ds-folha-meio">'+meio+'</div>':'')+'<footer>'+b.join('')+'</footer></div></div>'; F.showModal()};
-F.addEventListener('mousedown',e=>{if(e.target.classList.contains('ds-folha-fundo')) F.close()});
-async function grava(b,nome,params){if(await age(b,nome,params,'Salvando…')){F.close(); D=null; await ler()}}
-const recarrega=async()=>{D=null; await ler()}, perto=(b,x)=>{const e=b.closest('.ds-card')?.querySelector('[data-erro]'); if(e) e.textContent=x||''};
-/* the action's own window is outside this page, so there is nothing to ask here first */
-async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.prepend(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(r) await recarrega(); else perto(b,x)}
-let sujo=false; F.addEventListener('close',()=>{if(sujo){sujo=false; recarrega()}});
-function codigo(r){const pix=r&&r.method==='pix', qr=pix&&/^[A-Za-z0-9+/=]{20,}$/.test(r.qr||''), fim=btn('Fechar','fechar','text');
-  if(!r||r.error||r.connected===false) return abre('Código de pagamento',esc(r&&r.error&&r.error.message||'Não consegui buscar o código agora. Feche e toque em Ver código de pagamento.'),'',fim);
-  if(r.status==='paid') return abre('Este DARF já está pago','O Grana IR confirmou o pagamento.','',fim);
-  if(r.status!=='pending') return abre('Nenhuma cobrança nova foi gerada','A cobrança deste mês no Grana IR não está aberta. Fale com o atendimento do Grana IR.','',fim);
-  if(!r.code) return abre('Cobrança criada','O código ainda não chegou. Feche e toque em Ver código de pagamento.','',fim);
-  abre(pix?'Pague via Pix':'Boleto gerado','Pague no aplicativo do seu banco. O mês muda para pago quando o Grana IR confirmar.',(r.value==null?'':din(r.value))+(qr?'<img class="ir-qr" alt="QR code do Pix" src="data:image/png;base64,'+r.qr+'">':'')
-    +'<div class="ds-campo"'+W()+'><label for="fC">'+(pix?'Pix copia e cola':'Linha digitável')+'</label><div class="ds-campo-caixa"><input type="text" id="fC" readonly value="'+esc(r.code)+'"></div></div>',fim,btn('Copiar código','copiar','primary'))}
 /* same columns and format as Grana IR's own export: what Excel in Portuguese opens straight away */
 function planilha(){const o=CACHE[mes], n=(v,c=2)=>v==null?'':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:c,useGrouping:false}), q=v=>v==null?'0':v.toLocaleString('pt-BR',{maximumFractionDigits:6,useGrouping:false});
   return '\ufeff'+[['Data','Ativo','Tipo','Operação','Situação','Quantidade','Preço','Preço médio','Taxas B3','Total','Resultado','Alíquota','Imposto'],...o.lines.map(l=>[dmy(l.date),l.symbol,l.type,l.operation,l.situation==='exempt'?l.predicted?'Isenta (prévia do mês em curso)':'Isenta':SEL[l.situation],q(l.quantity),n(l.price,6),n(l.average_price,6),n(l.fees),n(l.net),n(l.result),l.rate==null?'':(l.rate*100).toLocaleString('pt-BR')+'%',n(l.tax)])]
     .map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(';')).join('\r\n')}
-const fecha=btn('Agora não','fechar','text');
-Object.assign(DO,{
-  mes:b=>{mes=b.dataset.m; busca=''; filtro='all'; GB.ir('',{mes},{trocar:true}); desenhar(); const n=$('[data-m="'+mes+'"]'); if(n) n.focus({preventScroll:true})},
-  filtro:b=>{filtro=b.dataset.k; document.querySelectorAll('[data-do=filtro]').forEach(x=>x.setAttribute('aria-pressed',x===b)); lista()},
-  ops:()=>operacoes(), fechar:()=>F.close(),
-  pagar:async b=>{const k=mes, nome=esc(mesNome(k)), n=b.textContent;
-    if(D.setup_incomplete) return abre('Configure sua carteira','Para gerar a cobrança certa, a sua carteira precisa estar configurada.','',fecha,btn('Configurar carteira','configurar','primary'));
-    trava(b,true,'Buscando…'); const r=await GB.servico('payment_options',{month:k}).catch(()=>null); if(b.isConnected) trava(b,false,n); if(k!==mes) return;
-    if(!r||r.error||r.connected===false) return abre('Pagar o DARF de '+nome,esc(r&&r.error&&r.error.message||'Não consegui buscar as formas de pagamento agora. Tente de novo em instantes.'),'',fecha);
-    if(!r.automatic) return abre('Pedir a cobrança de '+nome,'O Grana precisa analisar este mês antes de liberar o pagamento. O pedido não cobra nada.',erroF,fecha,btn('Pedir cobrança','paga','primary'));
-    if(!r.billing) return abre('Faltam seus dados de cobrança','O DARF precisa do seu nome e endereço.','',fecha,btn('Preencher dados','conta','primary'));
-    const L=r.methods.flatMap(m=>m==='credit-card'?r.card_value==null?[]:r.cards.map(c=>[m,c.id,(c.brand||'Cartão')+' final '+c.last,'Cobrado na hora, com taxa de '+R(r.card_fee),r.card_value]):[[m,'',m==='pix'?'Pix':'Boleto',m==='pix'?'Você paga com o código, no seu banco':'Você paga com a linha digitável, no seu banco',r.value]]);
-    if(!L.length) return abre('Pagar o DARF de '+nome,'Este mês só aceita cartão, e você ainda não tem um cartão salvo no Grana IR.','',fecha);
-    abre('Pagar o DARF de '+nome,'Escolha como pagar. Antes de gerar, você confere e confirma o valor.','<fieldset class="ds-escolhas ds-list"'+W()+'><legend>Forma de pagamento</legend><div class="ds-list-linhas">'+L.map((x,i)=>'<label class="ds-row" data-toca data-dois><input type="radio" name="forma" value="'+x[0]+'" data-cartao="'+esc(x[1])+'"'+(i?'':' checked')+'><i aria-hidden="true"></i><span class="ds-row-texto"><b>'+esc(x[2])+'</b><small>'+x[3]+'</small></span><em data-nota>'+R(x[4])+'</em></label>').join('')+'</div></fieldset>'
-      +(r.methods.includes('credit-card')&&!r.cards.length?'<p class="ir-leg">Para pagar com cartão, salve um no Grana IR primeiro.</p>':'')+erroF,fecha,btn('Continuar','paga','primary'))},
-  paga:async b=>{const k=mes, i=F.querySelector('[name=forma]:checked'), forma=i?i.value:''; const r=await age(b,'pay',{month:k,method:forma,card:i?i.dataset.cartao:''},'Aguardando você…');
-    if(!r){sujo=true; return} if(r.code) return codigo(r); if(!i||forma==='credit-card'){F.close(); return recarrega()}
-    sujo=true; codigo(await GB.servico('open_charge',{month:k}).catch(()=>null))},
-  codigo:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await GB.servico('open_charge',{month:mes}).catch(()=>null); if(b.isConnected) trava(b,false,n); codigo(r)},
-  copiar:b=>{const i=$('#fC'); i.focus(); i.select(); i.setSelectionRange(0,i.value.length); let ok=false; try{ok=document.execCommand('copy')}catch(x){} b.textContent=ok?'Copiado':'Selecione e copie'},
-  comprovante:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await GB.servico('receipt',{month:mes}).catch(()=>null); if(b.isConnected) trava(b,false,n); if(r&&r.data) GB.baixar(r.name,r.data,true); else perto(b,r&&r.error&&r.error.message||'Não consegui buscar o comprovante agora.')},
-  pedeComp:b=>direto(b,'request_receipt',{month:mes}), otim:b=>direto(b,'optimize',{month:mes,action:b.dataset.k}),
-  csv:()=>GB.baixar('operacoes-'+mes+'.csv',planilha()),
-  informar:()=>{const d=M().darf; abre('Já pagou o DARF de '+esc(mesNome(mes))+'?','Se você pagou este DARF fora do Grana, informe aqui. O mês deixa de aparecer como pendente.',
-    (d.open_invoice?faixa('warning','A cobrança aberta deste mês no Grana IR será cancelada.'):'')+'<div class="ds-campo"'+W()+'><label for="fV">Valor pago</label><div class="ds-campo-caixa"><span>R$</span><input type="text" id="fV" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="fVd fE"></div><small id="fVd">O Grana calculou '+R(d.calculated)+'. Se pagou esse valor, deixe em branco.</small></div>'+erroF,fecha,btn('Informar pagamento','informa','primary'))},
-  informa:b=>{const t=$('#fV').value.trim().replace(/^R\$\s*/,''), p={month:mes}; if(t){if(!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)) return diz('Escreva o valor assim: 1.234,56'); p.amount=+t.replace(/\./g,'').replace(',','.'); if(!p.amount) return diz('Confira o valor pago.')} grava(b,'inform_payment',p)},
-  remover:()=>abre('Remover pagamento informado?',esc(mesNome(mes,1))+' volta a aparecer como pendente, com o IR calculado pelo Grana.',erroF,btn('Manter','fechar','text'),btn('Remover','remove','danger')),
-  remove:b=>grava(b,'remove_informed_payment',{month:mes})});
-iniciar();
+function codigo(r){const pix=r&&r.method==='pix', so=(titulo,texto)=>ui.folha({titulo,texto,botoes:[fechar()],reler:true});
+  if(!r||r.error||r.connected===false) return so('Código de pagamento',r&&r.error&&r.error.message||'Não consegui buscar o código agora. Feche e toque em Ver código de pagamento.');
+  if(r.status==='paid') return so('Este DARF já está pago','O Grana IR confirmou o pagamento.');
+  if(r.status!=='pending') return so('Nenhuma cobrança nova foi gerada','A cobrança deste mês no Grana IR não está aberta. Fale com o atendimento do Grana IR.');
+  if(!r.code) return so('Cobrança criada','O código ainda não chegou. Feche e toque em Ver código de pagamento.');
+  ui.folha({titulo:pix?'Pague via Pix':'Boleto gerado',texto:'Pague no aplicativo do seu banco. O mês muda para pago quando o Grana IR confirmar.',reler:true,
+    corpo:html`${r.value==null?'':ui.dinheiro(r.value)}${ui.codigo({rotulo:pix?'Pix copia e cola':'Linha digitável',valor:r.code,qr:pix?r.qr:''})}`,botoes:[fechar(),principal('Copiar código','gb-copiar')]})}
+function formas(k,r){const nome=nomeMes(k), nao=fechar('Agora não'), titulo='Pagar o DARF de '+nome;
+  if(!r.automatic) return ui.folha({titulo:'Pedir a cobrança de '+nome,texto:'O Grana precisa analisar este mês antes de liberar o pagamento. O pedido não cobra nada.',botoes:[nao,principal('Pedir cobrança','paga')]});
+  if(!r.billing) return ui.folha({titulo:'Faltam seus dados de cobrança',texto:'O DARF precisa do seu nome e endereço.',botoes:[nao,principal('Preencher dados','gb-ir','conta')]});
+  const L=r.methods.flatMap(m=>m!=='credit-card'?[{valor:m,titulo:m==='pix'?'Pix':'Boleto',texto:m==='pix'?'Você paga com o código, no seu banco':'Você paga com a linha digitável, no seu banco',nota:R(r.value)}]
+    :r.card_value==null?[]:r.cards.map(c=>({valor:m+' '+c.id,titulo:(c.brand||'Cartão')+' final '+c.last,texto:'Cobrado na hora, com taxa de '+R(r.card_fee),nota:R(r.card_value)})));
+  if(!L.length) return ui.folha({titulo,texto:'Este mês só aceita cartão, e você ainda não tem um cartão salvo no Grana IR.',botoes:[nao]});
+  ui.folha({titulo,texto:'Escolha como pagar. Antes de gerar, você confere e confirma o valor.',botoes:[nao,principal('Continuar','paga')],
+    corpo:html`${ui.escolhas({nome:'forma',rotulo:'Forma de pagamento',itens:L})}${r.methods.includes('credit-card')&&!r.cards.length?ui.nota('Para pagar com cartão, salve um no Grana IR primeiro.'):''}`})}
+const grava=async(b,nome,params)=>{if(await GB.fazer(b,nome,params,{indo:'Salvando…'})) ui.fecharFolha()};
+const pag=GB.pagina({titulo:'Imposto de Renda Mensal', fonte:'taxes', largo:true, desenhar, contexto,
+  depois:()=>{const e=$('#meses'); if(e&&rolou) [e.scrollLeft,e.scrollTop]=rolou; operacoes()},
+  acoes:{
+    mes:(b,k)=>{mes=k; busca=''; filtro='all'; GB.ir('',{mes},{trocar:true}); pag.redesenhar(); GB.contexto(contexto(pag.dados))},
+    filtro:(b,k)=>{filtro=k; document.querySelectorAll('[data-do=filtro]').forEach(x=>x.setAttribute('aria-pressed',x===b)); lista()},
+    ops:()=>operacoes(), csv:()=>GB.baixar('operacoes-'+mes+'.csv',planilha()),
+    pagar:async b=>{const k=mes; if(pag.dados.setup_incomplete) return ui.folha({titulo:'Configure sua carteira',texto:'Para gerar a cobrança certa, a sua carteira precisa estar configurada.',botoes:[fechar('Agora não'),principal('Configurar carteira','gb-ir','configurar')]});
+      const r=await GB.buscar(b,'payment_options',{month:k}); if(r&&k===mes) formas(k,r)},
+    paga:async b=>{const month=mes, [method,card='']=(ui.escolhido('forma')||'').split(' '), r=await GB.fazer(b,'pay',{month,method,card},{indo:'Aguardando você…'}); if(!r) return;
+      if(r.code) return codigo(r); if(!method||card) return ui.fecharFolha(); codigo(await GB.servico('open_charge',{month}).catch(()=>null))},
+    codigo:async b=>{const r=await GB.buscar(b,'open_charge',{month:mes}); if(r) codigo(r)},
+    comprovante:async b=>{const r=await GB.buscar(b,'receipt',{month:mes}); if(r) GB.baixar(r.name,r.data,true)},
+    pedeComp:b=>GB.fazer(b,'request_receipt',{month:mes}), otim:(b,k)=>GB.fazer(b,'optimize',{month:mes,action:k}),
+    informar:()=>{const d=M().darf; ui.folha({titulo:'Já pagou o DARF de '+nomeMes(mes)+'?',texto:'Se você pagou este DARF fora do Grana, informe aqui. O mês deixa de aparecer como pendente.',botoes:[fechar('Agora não'),principal('Informar pagamento','informa')],
+      corpo:html`${d.open_invoice?ui.faixa('warning','A cobrança aberta deste mês no Grana IR será cancelada.'):''}${ui.campo({id:'fV',rotulo:'Valor pago',prefixo:'R$',modo:'decimal',exemplo:'0,00',nota:'O Grana calculou '+R(d.calculated)+'. Se pagou esse valor, deixe em branco.'})}`})},
+    informa:b=>{const t=$('#fV').value.trim().replace(/^R\$\s*/,''), p={month:mes}; if(t){if(!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)) return ui.explicar(b,'Escreva o valor assim: 1.234,56'); p.amount=+t.replace(/\./g,'').replace(',','.'); if(!p.amount) return ui.explicar(b,'Confira o valor pago.')} return grava(b,'inform_payment',p)},
+    remover:()=>ui.folha({titulo:'Remover pagamento informado?',texto:nomeMes(mes,1)+' volta a aparecer como pendente, com o IR calculado pelo Grana.',botoes:[fechar('Manter'),ui.botao('Remover','remove',{tipo:'danger'})]}),
+    remove:b=>grava(b,'remove_informed_payment',{month:mes})}});
 </script>
