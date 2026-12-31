@@ -1,0 +1,105 @@
+<!-- gb:ds pecas=Icon,Button,Card,StatusTag,Banner,EmptyState,Skeleton,Header,Chip icones=interface -->
+<style>
+/* shared:start (same block in every page) */
+/* only where things go: color, type and corners come from the design system pieces */
+.gb-vivo:not(.velho){display:none}
+html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
+.ir :is(ul,ol){margin:0;padding-left:0}.ir .ds-row b{overflow-wrap:normal}
+.ir,.ir-pilha{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-content:start}
+.ir{max-width:1200px;margin:0 auto}.ir[data-ler]{max-width:720px}
+.ir section{margin-top:0}.ir p+p{margin-top:0}
+.ir h2{margin:0;font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
+.ir h3{margin:0;font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large);color:var(--ds-text)}
+.ir .ir-bom{color:var(--ds-text-success)}.ir .ir-mal{color:var(--ds-text-danger)}.ir .ir-at{color:var(--ds-text-warning)}
+.ir .ir-leg{font:var(--ds-type-body-small);letter-spacing:var(--ds-tracking-body-small);color:var(--ds-text-subtlest)}
+.ir #fE:empty,.ir #fR:empty{display:none}
+.ir-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-8) var(--ds-space-12)}
+.ir-acoes{display:flex;flex-direction:column;gap:var(--ds-space-8)}
+.ir-faixa{display:flex;gap:var(--ds-space-8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--gb-margem));padding:var(--ds-space-6) var(--gb-margem)}
+.ir-dois{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16)}.ir-dois>.ds-card>.ir-acoes:last-child{margin-top:auto}
+.ir-linhas>*+*{border-top:var(--ds-stroke-thin) solid var(--ds-border-subtle)}
+.ir summary{cursor:pointer;list-style:none}.ir summary::-webkit-details-marker{display:none}
+.ir-seta{display:inline-flex;flex:none;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
+.ir details[open]>summary>.ir-seta{transform:rotate(180deg)}
+.ir-dentro{padding:0 var(--ds-space-16) var(--ds-space-16)}
+.ir-mais>summary{display:flex;align-items:center;gap:var(--ds-space-6);min-height:44px;font:var(--ds-type-label-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text)}
+.ir-mais>div{display:grid;gap:var(--ds-space-12);padding-top:var(--ds-space-8);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtle)}
+.ir-janela{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ds-text)}.ir-janela::backdrop{background:none}
+@media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
+/* shared:end */
+.ir .ir-texto{overflow-wrap:anywhere;white-space:pre-line}
+</style>
+<div class="ds ir" data-ler>
+<div class="ds-titulo"><div><h1>Avisos</h1></div></div>
+<div id="corpo" class="ir-pilha"></div>
+</div>
+<script>
+/* shared:start (same block in every page) */
+const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
+const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
+const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
+/* Design system pieces. W(): on a computer they take mouse sizes */
+const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'', IC=(window.GB_ICONES||{}).interface||{};
+const I=(n,s=20)=>`<span class="ds-icon" aria-hidden="true" style="width:${s}px;height:${s}px">${IC[n]||''}</span>`, SETA=`<span class="ir-seta">${I('abrir',16)}</span>`;
+const btn=(t,d,v='secondary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block${W()} data-do="${d}" ${x}>${t}</button>`;
+const acoes=(...b)=>`<div class="ir-acoes">${b.join('')}</div>`, tag=(t,tom='neutral')=>`<span class="ds-tag" data-tone="${tom}">${esc(t)}</span>`;
+const card=(h,x='')=>`<section class="ds-card" data-padding="md" ${x}>${h}</section>`, topo=(a,b)=>`<div class="ir-topo"><h2>${a}</h2>${b||''}</div>`;
+const din=(v,t='')=>`<span class="ds-money"${t?` data-size="${t}"`:''}>${R(v)}</span>`;
+const fatos=a=>`<dl class="ds-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd class="ds-num">${v}</dd></div>`).join('')}</dl>`;
+const mais=(t,h)=>`<details class="ir-mais"><summary>${t}${SETA}</summary><div>${h}</div></details>`;
+const chip=(t,d,k,on,x='')=>`<button type="button" class="ds-chip" data-size="sm"${W()} data-do="${d}" data-k="${esc(k)}" aria-pressed="${!!on}" ${x}><span>${esc(t)}</span></button>`;
+const seg=(r,d,ops,v)=>`<div class="ds-seg" role="radiogroup" aria-label="${r}"${W()} style="--n:${ops.length};--i:${ops.findIndex(o=>o[0]===v)}">${ops.map(([k,t])=>`<button type="button" role="radio" aria-checked="${k===v}" tabindex="${k===v?0:-1}" data-do="${d}" data-k="${k}">${t}</button>`).join('')}</div>`;
+const campoBusca=(t,v)=>`<div class="ds-busca" role="search"${W()}>${I('buscar')}<input type="search" id="busca" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></div>`;
+const faixa=(tom,t,d,b,tit)=>`<aside class="ds-banner" data-tone="${tom}" role="status">${I({warning:'atencao',danger:'erro',success:'concluido'}[tom]||'informacao')}<div>${tit?`<b>${tit}</b>`:''}<p>${t}</p>${d?`<button type="button" class="ds-banner-acao" data-do="${d}">${b}</button>`:''}</div></aside>`;
+const bloco=(t,p,b,ic='informacao')=>`<section class="ds-vazio"><span>${I(ic,26)}</span><h2>${esc(t)}</h2><p>${esc(p)}</p>${b||''}</section>`;
+const CARREGA=`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando…</span><div class="ir-pilha" aria-hidden="true"><span class="ds-skeleton" data-shape="block" style="width:100%;height:150px"></span><span class="ds-skeleton" data-shape="block" style="width:100%;height:220px"></span></div></div>`;
+const REDO=btn('Carregar novamente','reler').replace(' data-block','');
+/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
+let parada=d=>{
+  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.',btn('Abrir Apps','apps','primary').replace(' data-block',''),'link');
+  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.',btn('Vincular a B3','b3','primary').replace(' data-block',''),'link');
+  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO,'atualizar');
+  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO,'erro');
+  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO,'erro');
+  return ''};
+/* one notice at a time: the most serious first */
+const avisos=d=>d.b3_expired?faixa('warning','A permissão da B3 venceu e os números podem estar velhos.','b3','Renovar a permissão')
+  :d.setup_incomplete?faixa('warning','Ainda falta um passo para você ter a sua Carteira totalmente configurada.','configurar','Continuar configuração','Configuração de Carteira')
+  :d.b3_late?faixa('info','Instabilidade na B3: dados serão atualizados assim que normalizar.'):'';
+const trava=(b,on,t)=>{b.disabled=on; b.toggleAttribute('data-off',on); if(t!=null) b.textContent=t};
+const erroF='<p id="fE" class="ir-mal" role="alert"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
+/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
+async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo||'Aguarde…'); diz(''); let r;
+  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
+  if(b.isConnected) trava(b,false,t);
+  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
+const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
+document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
+const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
+new MutationObserver(aVista).observe($('#corpo'),{childList:true});
+let D=null, visto='';
+let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
+const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
+const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO,'sem-internet'); GB.contexto({erro:'a página não conseguiu falar com o app'})};
+const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
+let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
+const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
+/* shared:end */
+const FONTE='notices', VAZIO={'':['Nada por aqui ainda','Os avisos do Grana IR sobre proventos, imposto e carteira aparecem aqui.'],unread:['Tudo em dia','Você já leu todos os avisos.'],read:['Nenhum aviso lido','Os avisos que você ler aparecem aqui.']};
+let filtro='';
+const quando=s=>{const d=new Date(s); return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})};
+function desenhar(){const v=D.items;
+  $('#corpo').innerHTML='<div class="ir-topo"><div class="ir-faixa">'+[['','Todos'],['unread','Não lidos'+(D.unread?' ('+D.unread+')':'')],['read','Lidos']].map(([k,n])=>chip(n,'filtro',k,k===filtro)).join('')+'</div>'+(D.unread?btn('Marcar todos como lidos','todos','text').replace(' data-block',''):'')+'</div>'+erroF
+    +(v.length?v.map(n=>'<article class="ds-card" data-padding="md" data-aviso>'+topo(esc(n.title),n.read?'':tag('Novo','info'))+'<p class="ir-leg">'+quando(n.at)+'</p><p class="ir-texto">'+esc(GB.valor(n.body))+'</p>'+acoes(btn(n.read?'Marcar como não lido':'Marcar como lido','marca','secondary','data-id="'+esc(n.id)+'" data-k="'+(n.read?'unread':'read')+'"'),btn('Apagar','apagar','text','data-id="'+esc(n.id)+'"'))+'</article>').join(''):bloco(...VAZIO[filtro],'','aviso'))
+    +(D.next?btn('Mostrar mais','mais'):'');
+  GB.contexto({filtro:filtro||'todos',nao_lidos:D.unread,avisos:v.slice(0,20).map(n=>[quando(n.at),n.title,n.body.slice(0,200),n.read])})}
+const pega=async(p={})=>{const r=await GB.servico('notices',{...(filtro?{status:filtro}:{}),...p}).catch(()=>null); return r&&!r.error?r:{error:(r&&r.error)||{message:'Não consegui falar com o app agora.'}}};
+buscar=()=>pega();
+const denovo=async()=>{const r=await pega(); if(r.error) diz(r.error.message); else mostrar(r)}, muda=async(b,p)=>{if(await age(b,'notice',p)) await denovo()};
+Object.assign(DO,{filtro:async b=>{const k=b.dataset.k; filtro=k; await denovo(); const n=$('[data-do=filtro][data-k="'+k+'"]'); if(n) n.focus({preventScroll:true})},
+  todos:b=>muda(b,{action:'read_all'}), marca:b=>muda(b,{action:b.dataset.k,id:b.dataset.id}), apagar:b=>muda(b,{action:'delete',id:b.dataset.id}),
+  mais:async b=>{trava(b,true); const r=await pega({cursor:D.next}); if(r.error){trava(b,false); return diz(r.error.message)} D={...r,items:[...D.items,...r.items]}; desenhar()}});
+iniciar();
+</script>

@@ -5,10 +5,10 @@
  "about": "As telas do Grana IR aqui dentro: carteira e proventos, imposto de renda mês a mês e a situação da sua declaração. Você também pode perguntar na conversa, por exemplo “quanto de imposto eu tenho este mês?”.",
  "access": [
   "A sua conta do Grana IR. Você autoriza na tela do próprio Grana IR, e a sua senha não passa por aqui. Desconectar ou remover o app também cancela o acesso lá.",
-  "Sua carteira, seus proventos, o imposto calculado mês a mês e a situação da sua declaração.",
+  "Sua carteira, seus proventos, o imposto mês a mês, as cobranças de DARF, os avisos e a situação da sua declaração.",
   "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app."
  ],
- "limits": "Não gera cobrança, não paga DARF e não pede relatório da declaração: isso você faz no Grana IR. O que muda a sua conta (vincular a B3, configurar a carteira, marcar um DARF como pago) só acontece quando você confirma na tela.",
+ "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. O relatório da declaração e os planos continuam no Grana IR.",
  "pages": [
   {
    "file": "carteira.html",
@@ -41,6 +41,16 @@
    }
   },
   {
+   "file": "avisos.html",
+   "title": "Avisos",
+   "name": "Avisos",
+   "summary": "O que o Grana IR avisou sobre a sua conta.",
+   "menu": {
+    "group": "Grana IR",
+    "icon": "avisos"
+   }
+  },
+  {
    "file": "configurar.html",
    "title": "Configurar carteira",
    "name": "Configurar carteira",
@@ -59,7 +69,11 @@
   "taxes",
   "tax_events",
   "tax_return",
-  "setup"
+  "setup",
+  "payment_options",
+  "open_charge",
+  "receipt",
+  "notices"
  ],
  "actions": [
   "inform_payment",
@@ -73,7 +87,11 @@
   "save_positions",
   "save_later_positions",
   "confirm_setup",
-  "request_review"
+  "request_review",
+  "pay",
+  "request_receipt",
+  "optimize",
+  "notice"
  ],
  "start": {
   "label": "Ver meu imposto",

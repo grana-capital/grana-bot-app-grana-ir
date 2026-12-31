@@ -1,4 +1,5 @@
 """No network: the app against a fake Grana IR. python3 tests/test_ir.py"""
+import base64
 import json
 import os
 import sys
@@ -31,7 +32,10 @@ def post(route, body, timeout=60):
     req = urllib.request.Request(URL + body["rota"], data=data, method=body["metodo"], headers={"Authorization": f"Bearer {S.token}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req) as r:
-            return 200, {"http": r.status, "dados": json.loads(r.read() or b"{}")}
+            raw = r.read()
+            if r.headers.get_content_type() == "application/pdf":
+                return 200, {"http": r.status, "dados": {"arquivo": base64.b64encode(raw).decode(), "tipo": "application/pdf"}}
+            return 200, {"http": r.status, "dados": json.loads(raw or b"{}")}
     except urllib.error.HTTPError as e:
         return 200, {"http": e.code, "dados": json.loads(e.read() or b"{}")}
 
@@ -121,7 +125,8 @@ S.down.add("/income-tax/charge/informed-payment")
 n = len(S.calls)
 ok("sem resposta: diz que não sabe e não repete", RPC["inform_payment"]({"month": back(1)})["error"]["code"] == "unsure" and len(S.calls) == n + 1)
 S.down.clear()
-for route in (("POST", "/income-tax/charge"), ("POST", "/income-tax/charge/request"), ("POST", "/tax-return/report"), ("GET", "/darf-receipt/request/1")):
+for route in (("POST", "/tax-return/report"), ("POST", "/tax-return/report/charge"), ("GET", "/darf-receipt/request/1"), ("POST", "/payment-info/add-credit-card"),
+              ("POST", "/subscriptions/subscribe"), ("DELETE", "/notifications")):
     n = len(S.calls)
     try:
         api.call(*route)
@@ -130,8 +135,52 @@ for route in (("POST", "/income-tax/charge"), ("POST", "/income-tax/charge/reque
         code = x.code
     ok(f"bloqueado no código: {route[1]}", code == "not_allowed" and len(S.calls) == n)
 
+print("4b) pagar, com cobrança inventada")
+posts = lambda: [c[1] for c in S.calls if c[0] == "POST" and c[1].startswith("/income-tax/charge")]
+n = len(posts())
+ok("forma não liberada nem sai", all(RPC["pay"]({"month": back(1), "method": k})["error"]["code"] == "method" for k in ("bank-slip", "x", None)) and len(posts()) == n)
+ok("cartão que não é da pessoa nem sai", all(RPC["pay"]({"month": back(1), "method": "credit-card", "card": k})["error"]["code"] == "card" for k in ("", "e" * 24)) and len(posts()) == n)
+o = RPC["payment_options"]({"month": back(1)})
+ok("formas com o valor de cada uma, e do cartão só marca e final", o["methods"] == ["pix", "credit-card"] and (o["value"], o["card_value"]) == (480, 494.4) and o["cards"] == [{"id": fake.CARD, "brand": "Visa", "last": "4242"}] and "20000-000" not in json.dumps(o), o)
+ok("mês pago não gera outra", RPC["pay"]({"month": back(3), "method": "pix"}).get("error", {}).get("code") == "settled" and len(posts()) == n)
+ok("cobrança já aberta é reaberta, não criada", RPC["pay"]({"month": back(2), "method": "pix"})["code"].startswith("0002") and len(posts()) == n)
+name, S.info["fullName"] = S.info["fullName"], ""
+ok("sem dados de cobrança: explica e não cria", RPC["pay"]({"month": back(1), "method": "pix"})["error"]["code"] == "payment_info" and len(posts()) == n)
+S.info["fullName"] = name
+S.down.add("/income-tax/charge")
+ok("sem resposta: não sabe e não repete", RPC["pay"]({"month": back(1), "method": "pix"})["error"]["code"] == "unsure" and len(posts()) == n + 1)
+S.down.clear()
+c1 = S.months[back(1)]["charge"]
+c1["canChargeAutomatically"] = False
+ok("fora do automático: vira pedido de análise", RPC["pay"]({"month": back(1), "method": "pix"}).get("requested") and posts()[-1].endswith("/request"))
+c1.update(canChargeAutomatically=True, status="pending")
+ok("gerar só diz que foi", RPC["pay"]({"month": back(1), "method": "pix"}) == {"ok": True} and posts()[-1] == "/income-tax/charge")
+p = RPC["open_charge"]({"month": back(1)})
+ok("o valor é o da fatura, com multa", (p["value"], p["code"], p["method"]) == (489.5, "00020126PIXDETESTE", "pix"), p)
+ok("nenhum dado de cobrança vai para a página", "20000-000" not in json.dumps(p) and "Ana Teste" not in json.dumps(p))
+
+c3 = S.months[back(3)]["charge"]
+ok("comprovante ainda não saiu: diz e não baixa", RPC["receipt"]({"month": back(3)})["error"]["code"] == "no_receipt")
+ok("pedir o comprovante", RPC["request_receipt"]({"month": back(3)}) == {"ok": True} and S.receipt_asked == [fake.PAID] and c3["darfReceiptPending"] is True)
+c3["hasReceiptFile"] = True
+r = RPC["receipt"]({"month": back(3)})
+ok("comprovante em PDF", base64.b64decode(r["data"]) == fake.PDF and r["name"] == f"comprovante-darf-{back(3)}.pdf")
+ok("mês sem cobrança não tem comprovante", RPC["receipt"]({"month": back(5)})["error"]["code"] == "no_charge")
+
+print("4c) otimizador e avisos")
+o = {m["month"]: m for m in RPC["taxes"]()["months"]}[back(0)]["optimization"]
+ok("sugestão do mês", (o["status"], o["target"], o["sell"][0]["symbol"]) == ("ready", 20, "MGLU3"), o)
+ok("começar", RPC["optimize"]({"month": back(0), "action": "start"}) == {"ok": True} and RPC["optimize"]({"month": back(0), "action": "x"})["error"]["code"] == "action")
+a = RPC["notices"]()
+b = RPC["notices"]({"cursor": a["next"]})
+ok("avisos em duas partes", (len(a["items"]), len(b["items"]), a["unread"], b["next"]) == (20, 5, 3, None))
+i = a["items"][0]["id"]
+ok("ler e apagar um", RPC["notice"]({"action": "read", "id": i}) == {"ok": True} and RPC["notices"]()["unread"] == 2 and RPC["notice"]({"action": "delete", "id": i}) == {"ok": True} and len(S.notes) == 24)
+ok("id torto não sai", RPC["notice"]({"action": "delete", "id": "../x"})["error"]["code"] == "notice" and len(S.notes) == 24)
+ok("ler todos", RPC["notice"]({"action": "read_all"}) == {"ok": True} and RPC["notices"]({"status": "unread"})["items"] == [])
+
 print("5) ferramentas do bot")
-ok("nenhuma grava", not {k for k in TOOLS if "inform" in k or "pay" in k})
+ok("nenhuma grava nem paga", set(TOOLS) == {"ir_status", "ir_tax_month", "ir_portfolio", "ir_dividends", "ir_tax_return"})
 ok("situação traz as regras", TOOLS["ir_status"]()["connected"] and "DARF" in TOOLS["ir_status"]()["rules"])
 ok("resumo dos meses", len(TOOLS["ir_tax_month"]()["months"]) == 7)
 ok("um mês, com operações", len(TOOLS["ir_tax_month"](month=back(1))["operations"]["lines"]) == 3)

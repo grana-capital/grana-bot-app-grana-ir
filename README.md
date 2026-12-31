@@ -17,8 +17,9 @@ The person authorizes the access on Grana IR's own screen. Grana Bot keeps it, m
 a password or a token. The addresses and the allowed routes are also in `catalogo.json`, in `grana-bot`: a new route goes in both.
 
 ## What it can change
-Link or renew B3, set up the portfolio (start year, opening prices, losses), ask for a portfolio review, and mark a DARF as already paid or undo it. Each one starts on a page, and Grana Bot only sends it after the person confirms on its own screen. The bot's tools only read.
-Creating a charge, paying and requesting a tax return report are not in the list of allowed calls.
+Link or renew B3, set up the portfolio (start year, opening prices, losses), ask for a portfolio review, mark a DARF as already paid or undo it, create the Pix or bank slip of a DARF, pay it with a card already saved in Grana IR, ask for its receipt, keep or drop an optimizer suggestion, and delete a notice. Each one starts on a page, and Grana Bot only sends it after the person confirms on its own screen. The bot's tools only read.
+For a charge, Grana Bot reads the value from Grana IR itself, shows it, and reads it again right before sending: if it changed, nothing goes out. A charge without an answer is never repeated.
+Marking notices as read is the only change without a confirmation. Requesting a tax return report and changing plans are not in the list of allowed calls.
 
 ## Releasing
 1. Bump `version` in `plugin.yaml`.

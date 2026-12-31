@@ -39,6 +39,14 @@ RPC = {
     "save_later_positions": lambda p: IR.save_prices(p.get("year"), p.get("items"), later=True),
     "confirm_setup": lambda p: IR.confirm_setup(p.get("year")),
     "request_review": lambda p: IR.request_review(),
+    "open_charge": lambda p: IR.open_charge(p.get("month")),
+    "payment_options": lambda p: IR.payment_options(p.get("month")),
+    "pay": lambda p: IR.pay(p.get("month"), p.get("method"), p.get("card") or ""),
+    "receipt": lambda p: IR.receipt(p.get("month")),
+    "request_receipt": lambda p: IR.request_receipt(p.get("month")),
+    "optimize": lambda p: IR.optimize(p.get("month"), p.get("action")),
+    "notices": lambda p: IR.notices(p.get("status") or "", p.get("cursor") or ""),
+    "notice": lambda p: IR.notice(p.get("action"), p.get("id") or ""),
     "remove_informed_payment": lambda p: IR.remove_informed_payment(p.get("month")),
 }
 

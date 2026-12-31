@@ -5,15 +5,17 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
+import urllib.parse
 from zoneinfo import ZoneInfo
 
-from .ir_api import SETUP, Api, IrError, Unreachable, month as valid_month
+from .ir_api import OID, SETUP, Api, IrError, Unreachable, month as valid_month
 
 LIMIT = 20000            # monthly stock sales under which swing trade profit is exempt
 MIN_DARF = 10            # the smallest DARF the tax authority takes
 TOLERANCE = 1            # paid and calculated amounts closer than this are the same
 POINTS = 160             # enough for a chart; the whole history can have thousands of days
 PERIODS = ("max", "last24Months", "last12Months", "yearToDate", "last30Days")
+METHODS = ("pix", "bank-slip", "credit-card")      # only a card already saved in Grana IR: its number never passes through here
 METRICS = ("performance", "volatility", "drawdown")
 TYPES = {"acao": "Ação", "fii": "FII", "bdr": "BDR", "etf": "ETF", "opcao": "Opção"}
 BR = ZoneInfo("America/Sao_Paulo")
@@ -101,7 +103,13 @@ def month_view(key: str, m: dict, invoices: dict | None, now: str) -> dict:
                       for i in rows(charge.get("items"))],
             "calculated": charge.get("calculatedAmount"), "accumulated_in": charge.get("accumulatedIn"),
             "can_inform": charge.get("canInformPayment") is True and charge.get("calculatedAmount") is not None,
-            "open_invoice": bool(charge.get("openInvoice"))}
+            "open_invoice": bool(charge.get("openInvoice")), "automatic": charge.get("canChargeAutomatically") is True,
+            "methods": [k for k in METHODS if k in (charge.get("paymentMethodsAvailable") or [])], "fees_until": charge.get("latePaymentFeesValidUntil"),
+            "receipt": "ready" if charge.get("hasReceiptFile") is True else "waiting" if charge.get("darfReceiptPending") is True else "ask" if charge.get("id") else ""}
+    if opt := obj(m.get("optimization")):
+        view["optimization"] = {"status": opt.get("status"), "tax": num(opt.get("totalIncomeTax")), "target": max(num(opt.get("target")), 0),
+                                "deadline": day(opt.get("deadline")), "started": day(opt.get("startedDate")),
+                                "sell": [{"symbol": str(o.get("symbol") or ""), "quantity": num(o.get("quantity"))} for o in rows(opt.get("operations"))]}
     if informed:
         view["informed"] = {"amount": num(informed.get("amount")), "at": day(informed.get("informedAt")),
                             "by": {"user": "por você", "manager": f"por {informed.get('sourceName') or 'seu escritório'}"}.get(
@@ -381,7 +389,104 @@ class Ir:
     def request_review(self) -> dict:
         return self._write("POST", "/api/engine/portfolio/reconciliation/request-review")
 
-    # -- the payment of a month: only from the page, after the person confirms ---------------------------------
+    # -- paying: the page asks, the person confirms, and the request goes out once ------------------------------
+    def _month(self, month: str) -> dict:
+        d = obj(self.api.call("GET", "/bff/income-tax/monthly"))
+        return obj(obj(d.get("monthlyIncomeTax")).get(valid_month(month)))
+
+    @staticmethod
+    def _payment(month: str, method, code, qr, value) -> dict:
+        return {"month": month, "method": str(method or "").replace("_", "-"), "code": str(code or ""), "qr": str(qr or ""), "value": value}
+
+    def open_charge(self, month: str) -> dict:
+        """How to pay the charge this month already has. Creates nothing."""
+        invoice = obj(self._month(month).get("charge")).get("invoiceId")
+        if not re.fullmatch(OID, str(invoice or "")):
+            raise IrError("no_charge", "Este mês ainda não tem cobrança gerada.")
+        i = obj(self.api.call("GET", f"/invoice/{invoice}"))
+        pix, slip, items = obj(i.get("pix")), obj(i.get("bankSlip")), rows(i.get("items"))
+        value = cents(sum(num(x.get("price")) * (num(x.get("quantity")) or 1) for x in items)) if items else None
+        return {**self._payment(month, i.get("paymentMethod"), pix.get("qrCodeText") or slip.get("code"), pix.get("qrCode"), value), "status": i.get("status")}
+
+    def payment_options(self, month: str) -> dict:
+        """The ways to pay this month, with the value of each. Of a saved card, only brand and last digits leave here."""
+        charge, info = obj(self._month(month).get("charge")), obj(self.api.call("GET", "/payment-info"))
+        fee = obj(charge.get("creditCardFeeDetails"))
+        return {"month": month, "automatic": charge.get("canChargeAutomatically") is True, "value": num(charge.get("value")),
+                "methods": [k for k in METHODS if k in (charge.get("paymentMethodsAvailable") or [])],
+                "card_value": fee.get("amountChargedWithFee"), "card_fee": fee.get("feeValue"), "billing": self._billing(info),
+                "cards": [{"id": str(c.get("_id") or ""), "brand": str(c.get("brand") or ""), "last": str(c.get("lastDigits") or "")} for c in rows(info.get("creditCards"))]}
+
+    @staticmethod
+    def _billing(info: dict) -> bool:
+        address = obj(info.get("address"))
+        return bool(info.get("fullName") and address.get("zipCode") and address.get("number"))
+
+    def pay(self, month: str, method: str, card: str = "") -> dict:
+        """Asks for the charge once. An invoice already open is shown again; Grana Bot reads the value and waits for the person."""
+        month = valid_month(month)
+        charge = obj(self._month(month).get("charge"))
+        if charge.get("status") in ("informed", "paid", "requested", "committing"):
+            raise IrError("settled", "Este mês já está pago ou em análise. Atualize a página.")
+        if charge.get("invoiceId"):
+            now = self.open_charge(month)
+            if now["status"] == "paid":
+                raise IrError("settled", "Este DARF já está pago.")
+            if now["status"] == "pending" and now["method"] == method:
+                return {"ok": True, **now}
+        if charge.get("canChargeAutomatically") is not True:
+            return {**self._write("POST", "/income-tax/charge/request", {"referenceMonth": month}), "requested": True}
+        if method not in METHODS or method not in (charge.get("paymentMethodsAvailable") or []):
+            raise IrError("method", "Esta forma de pagamento não está disponível para este mês.")
+        info = obj(self.api.call("GET", "/payment-info"))
+        if not self._billing(info):
+            raise IrError("payment_info", "Faltam o seu nome e endereço de cobrança no Grana IR.")
+        body = {"referenceMonth": month, "paymentMethod": method}
+        if method == "credit-card":
+            if card not in [c.get("_id") for c in rows(info.get("creditCards"))]:
+                raise IrError("card", "Escolha um dos seus cartões salvos.")
+            body["creditCardId"] = card
+        return self._write("POST", "/income-tax/charge", body)
+
+    def _charge_id(self, month: str) -> tuple[str, dict]:
+        charge = obj(self._month(month).get("charge"))
+        if not re.fullmatch(OID, str(charge.get("id") or "")):
+            raise IrError("no_charge", "Este mês não tem pagamento feito pelo Grana IR.")
+        return charge["id"], charge
+
+    def receipt(self, month: str) -> dict:
+        id, charge = self._charge_id(month)
+        if charge.get("hasReceiptFile") is not True:
+            raise IrError("no_receipt", "O comprovante ainda não está disponível.")
+        got = obj(self.api.call("GET", f"/darf-receipt/{id}"))
+        if got.get("tipo") != "application/pdf":
+            raise Unreachable()
+        return {"name": f"comprovante-darf-{month}.pdf", "data": got["arquivo"]}
+
+    def request_receipt(self, month: str) -> dict:
+        return self._write("GET", f"/darf-receipt/request/{self._charge_id(month)[0]}")
+
+    def optimize(self, month: str, action: str) -> dict:
+        if action not in ("start", "complete", "cancel"):
+            raise IrError("action", "Ação desconhecida no Otimizador.")
+        return self._write("POST", "/income-tax/optimization", {"action": action, "referenceMonth": valid_month(month)})
+
+    # -- notices ------------------------------------------------------------------------------------------------
+    def notices(self, status: str = "", cursor: str = "") -> dict:
+        q = "/notifications?limit=20" + (f"&status={status}" if status in ("unread", "read") else "")
+        d = obj(self.api.call("GET", q + (f"&cursor={urllib.parse.quote(str(cursor), safe='')}" if cursor else "")))
+        return {"connected": True, "unread": num(d.get("unreadCount")), "next": d.get("nextCursor"), "items": [
+            {"id": str(n.get("id") or ""), "title": str(n.get("title") or ""), "body": str(n.get("body") or ""),
+             "read": n.get("status") == "read", "at": n.get("receivedAt")} for n in rows(d.get("items"))]}
+
+    def notice(self, action: str, id: str = "") -> dict:
+        if action == "read_all":
+            return self._write("POST", "/notifications/read-all")
+        if not re.fullmatch(OID, str(id or "")) or action not in ("read", "unread", "delete"):
+            raise IrError("notice", "Aviso não encontrado.")
+        return self._write("DELETE", f"/notifications/{id}") if action == "delete" else self._write("PATCH", f"/notifications/{id}/{action}", {"source": "center"} if action == "read" else {})
+
+    # -- writes: only from the page, after the person confirms, and never repeated ------------------------------
     def _write(self, *call) -> dict:
         try:
             self.api.call(*call)

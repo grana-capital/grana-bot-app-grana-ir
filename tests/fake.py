@@ -17,6 +17,8 @@ def back(n: int) -> str:
     return f"{k // 12}-{k % 12 + 1:02d}"
 
 
+PAID, OPEN, NEW = "a" * 24, "b" * 24, "c" * 24
+CARD, PDF = "d" * 24, b"%PDF-1.4\n%teste\n%%EOF\n"
 ZERO = {"swingTrade": 0, "dayTrade": 0, "reit": 0}
 
 
@@ -27,7 +29,8 @@ def tax(total, sales=0, charge=None, **more):
 
 
 def charge(value, status="pending", **more):
-    return {"value": value, "status": status, "canChargeAutomatically": True, "paymentMethodsAvailable": ["pix"], "hasReceiptFile": False,
+    return {"value": value, "status": status, "canChargeAutomatically": True, "paymentMethodsAvailable": ["pix", "credit-card"], "hasReceiptFile": False,
+            "creditCardFeeDetails": {"feeRate": .03, "feeValue": round(value * .03, 2), "amountChargedWithFee": round(value * 1.03, 2)},
             "dueDate": f"{back(0)}-28T00:00:00.000Z", "createdAt": f"{back(0)}-01T00:00:00.000Z", "calculatedAmount": value,
             "items": [{"description": "Imposto de renda", "price": value, "quantity": 1}], **more}
 
@@ -41,12 +44,18 @@ class State:
     def __init__(self):
         self.calls, self.down, self.token, self.n = [], set(), "", 0
         self.refresh, self.code = "", ""        # what the authorization gave to the app
-        self.invoices = {"inv-paid": "paid", "inv-open": "pending"}
+        self.invoices = {PAID: "paid", OPEN: "pending"}
+        self.info = {"fullName": "Ana Teste", "address": {"zipCode": "20000-000", "number": "1"}, "creditCards": [{"_id": CARD, "brand": "Visa", "lastDigits": "4242"}]}
+        self.methods, self.receipt_asked = {}, []
+        self.notes = [{"id": f"{i:024x}", "title": f"Aviso {i}", "body": "Texto <b>do</b> aviso", "category": "x", "source": "radar", "link": None,
+                       "status": "unread" if i < 3 else "read", "readAt": None, "receivedAt": NOW.isoformat(), "expiresAt": NOW.isoformat()} for i in range(25)]
         self.months = {
             back(6): {"notAllowedCTAMessage": {"title": "Assine para ver este mês", "perks": ["Todos os meses liberados"]}},
-            back(5): tax(0, 12000), back(4): tax(6.4, 25000), back(3): tax(210.15, 31000, charge(210.15, invoiceId="inv-paid", isChargeEnabled=True)),
-            back(2): tax(95.2, 28000, charge(97.11, invoiceId="inv-open", isChargeEnabled=True)),
-            back(1): tax(480, 43000, charge(480, isChargeEnabled=True, canInformPayment=True)), back(0): tax(75, 8000)}
+            back(5): tax(0, 12000), back(4): tax(6.4, 25000), back(3): tax(210.15, 31000, charge(210.15, id=PAID, invoiceId=PAID, isChargeEnabled=True)),
+            back(2): tax(95.2, 28000, charge(97.11, invoiceId=OPEN, isChargeEnabled=True)),
+            back(1): tax(480, 43000, charge(480, isChargeEnabled=True, canInformPayment=True)), back(0): tax(75, 8000, optimization={
+                "status": "ready", "totalIncomeTax": 75, "target": 20, "deadline": (NOW + dt.timedelta(days=2)).strftime("%Y-%m-%dT00:00:00.000Z"),
+                "operations": [{"type": "sell", "quantity": 40, "symbol": "MGLU3"}]})}
         self.events = {back(1): {"result": {}, "events": {
             f"{back(1)}-10": [event("PETR4", 497.0), event("XPML11", -80.0, positionType="FII", assetType="fii")],
             f"{back(1)}-21": [event("VALE3", 1200.0, exempt=True)]}},
@@ -132,6 +141,48 @@ def serve(state: State):
                 return self._answer(401, {})
             if call == ("POST", "/invoice/list"):
                 return self._answer(200, [{"_id": i, "status": s.invoices[i]} for i in body["ids"]])
+            if m := re.fullmatch(r"/invoice/([0-9a-f]{24})", self.path):
+                return self._answer(200, {"_id": m[1], "status": s.invoices[m[1]], "paymentMethod": s.methods.get(m[1], "pix"), "items": [
+                    {"description": "IR", "price": 480, "quantity": 1}, {"description": "Multa", "price": 9.5, "quantity": 1}],
+                    "pix": {"qrCodeText": "00020126PIXDETESTE", "qrCode": "iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAAAAACMfPpKAAAAGklEQVR4nGP4z8CAibAIgUWxAVxqR02gvwkAQjH0DNFUjqUAAAAASUVORK5CYII="}})
+            if m := re.fullmatch(r"/darf-receipt/request/([0-9a-f]{24})", self.path):
+                s.receipt_asked.append(m[1])
+                next(c for x in s.months.values() if (c := x.get("charge", {})).get("id") == m[1])["darfReceiptPending"] = True
+                return self._answer(200, {})
+            if re.fullmatch(r"/darf-receipt/[0-9a-f]{24}", self.path):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(len(PDF)))
+                self.end_headers()
+                return self.wfile.write(PDF)
+            if call == ("GET", "/payment-info"):
+                return self._answer(200, s.info)
+            if call == ("POST", "/income-tax/charge"):
+                card = body["paymentMethod"] == "credit-card"
+                if card and body.get("creditCardId") != CARD:
+                    return self._answer(400, {"message": "Cartão não encontrado."})
+                s.invoices[NEW], s.methods[NEW] = "paid" if card else "pending", body["paymentMethod"]
+                s.months[body["referenceMonth"]]["charge"].update(status="committed", invoiceId=NEW)
+                return self._answer(200, {"invoiceId": NEW, "paymentMethod": body["paymentMethod"]})
+            if call == ("POST", "/income-tax/charge/request"):
+                s.months[body["referenceMonth"]]["charge"]["status"] = "requested"
+                return self._answer(200, {"status": "requested"})
+            if call == ("POST", "/income-tax/optimization"):
+                o = s.months[body["referenceMonth"]]["optimization"]
+                o.update(status="in_progress" if body["action"] == "start" else "ready", startedDate=NOW.isoformat())
+                return self._answer(200, {})
+            if self.path.startswith("/notifications"):
+                u = urllib.parse.urlsplit(self.path)
+                q, unread = dict(urllib.parse.parse_qsl(u.query)), lambda: sum(n["status"] == "unread" for n in s.notes)
+                if self.command == "GET":
+                    a, v = int(q.get("cursor", 0)), [n for n in s.notes if q.get("status") in (None, n["status"])]
+                    return self._answer(200, {"items": v[a:a + 20], "nextCursor": str(a + 20) if len(v) > a + 20 else None, "unreadCount": unread()})
+                for n in s.notes:
+                    if u.path.endswith("/read-all") or n["id"] in u.path:
+                        n["status"] = "unread" if u.path.endswith("/unread") else "read"
+                if self.command == "DELETE":
+                    s.notes = [n for n in s.notes if n["id"] not in u.path]
+                return self._answer(200, {"unreadCount": unread()})
             if call == ("POST", "/income-tax/charge/informed-payment"):
                 p = body["payments"][0]
                 c = s.months[p["referenceMonth"]]["charge"]
@@ -194,7 +245,7 @@ def serve(state: State):
                                             "previous": [year(NOW.year - 1, "unlocked", ["COPY_AND_PASTE"])]}}.get(self.path)
             return self._answer(200, got()) if got and self.command == "GET" else self._answer(404, {})
 
-        do_GET = do_POST = do_DELETE = _do
+        do_GET = do_POST = do_DELETE = do_PATCH = _do
 
         def log_message(self, *a):
             pass
