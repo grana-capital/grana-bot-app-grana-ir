@@ -6,7 +6,8 @@
  "access": [
   "A sua conta do Grana IR. Você autoriza na tela do próprio Grana IR, e a sua senha não passa por aqui. Desconectar ou remover o app também cancela o acesso lá.",
   "Sua carteira, seus proventos, o imposto mês a mês, as cobranças de DARF, os avisos, o seu plano, os dados de cobrança e a situação da sua declaração.",
-  "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app."
+  "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app.",
+  "Para não repetir avisos, o app guarda na sua máquina só a situação de cada mês, da B3 e do relatório. Sem valores nem CPF."
  ],
  "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. Pedir o relatório da declaração pode usar o seu crédito, e a confirmação avisa. Salvar um cartão novo, mudar nome, e-mail ou senha e o preenchimento automático continuam no Grana IR.",
  "pages": [
@@ -129,5 +130,15 @@
   "declaracao_2026": "https://web.grana.capital/declaracao/preenchimento-automatico/2026",
   "termos": "https://grana.capital/termos-de-uso",
   "privacidade": "https://grana.capital/politica-de-privacidade"
- }
+ },
+ "routines": [
+  {
+   "key": "alerts",
+   "name": "Grana IR: avisos",
+   "text": "Todo dia, às 9h10, confere o Grana IR e avisa se a B3 venceu, se há DARF para pagar, se um pagamento foi confirmado ou se o relatório da declaração ficou pronto.",
+   "schedule": "10 9 * * *",
+   "script": "alerts.py",
+   "notify": true
+  }
+ ]
 }

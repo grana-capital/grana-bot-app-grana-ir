@@ -28,3 +28,7 @@ Marking notices as read is the only change without a confirmation. Saving a new 
 
 ## Tests
     python3 tests/test_ir.py      # no network, with a fake Grana IR and invented data
+
+## Daily notices
+
+`alerts.py` runs once a day and only reads: B3 permission expired, DARF to pay (plus one reminder up to 3 days before it is due), payment confirmed and report ready. It keeps the last seen status of each in `app-data/<id>/alerts.json`, without amounts or CPF, and saves it only after the message goes out.

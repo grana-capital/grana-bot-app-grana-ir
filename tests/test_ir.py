@@ -17,11 +17,16 @@ S = fake.State()
 URL = fake.serve(S)
 import load  # noqa: E402
 P = load.plugin()
-ASKED = []
+ASKED, SAID = [], []
 
 
 def post(route, body, timeout=60):
     """Grana Bot's side, reduced: it has the token and gives back only the answer."""
+    if route == "conversa":
+        if ROUTER.get("mute"):
+            return 500, {}
+        SAID.append(body)
+        return 200, {"id": "c1", "notified": "sent"}
     ASKED.append((route, body))
     if ROUTER["down"]:
         raise OSError("fora do ar")
@@ -286,6 +291,61 @@ ok("à espera do toque não parece feito nem incerto", err(RPC["request_review"]
 P.ir_api.grana_kit.post = _p
 ok("nenhuma ferramenta do bot grava na configuração", not [k for k in TOOLS if any(x in k for x in ("save", "confirm", "link", "review"))])
 
+print("5b) avisos por mensagem")
+import runpy  # noqa: E402
+FILE = Path(HOME) / "app-data" / manifest["id"] / "alerts.json"
+
+
+def routine():
+    """Runs the script as the machine does; returns the messages of this run."""
+    n = len(SAID)
+    runpy.run_path(os.path.join(load.ROOT, "alerts.py"), run_name="__main__")
+    return [b["texto"] for b in SAID[n:]]
+
+
+S2 = fake.State()
+S2.token, S.months, S.invoices, S.statuses = S.token, S2.months, S2.invoices, S2.statuses
+S.months[fake.back(1)]["charge"]["dueDate"] = (fake.NOW + fake.dt.timedelta(days=20)).strftime("%Y-%m-%dT00:00:00.000Z")
+S.months[fake.back(2)]["charge"]["dueDate"] = f"{fake.back(1)}-01T00:00:00.000Z"
+S.reports.clear()
+W0 = lambda: [c for c in S.calls if c[0] != "GET" and c[1] != "/invoice/list"]
+w = len(W0())
+r = routine()
+ok("primeira vez: uma mensagem com os DARFs em aberto", len(r) == 1 and "R$ 480,00, vence em" in r[0] and "R$ 97,11\n" in r[0] and "confirmou" not in r[0] and "B3" not in r[0], r)
+ok("sem mudança, silêncio", routine() == [])
+ok("o aviso pede o canal da pessoa e leva o app", SAID[-1]["notify"] is True and SAID[-1]["app"] == manifest["id"], SAID[-1])
+S.months[fake.back(1)]["charge"]["dueDate"] = (fake.NOW + fake.dt.timedelta(days=2)).strftime("%Y-%m-%dT00:00:00.000Z")
+r = routine()
+ok("um lembrete perto do vencimento, só um", len(r) == 1 and "480,00" in r[0] and "97,11" not in r[0] and routine() == [], r)
+S.down.add("/invoice/list")
+ok("não deu para conferir a cobrança: não inventa mudança", routine() == [])
+S.down.clear()
+S.invoices[fake.OPEN], S.statuses["b3iAuthorized"], ROUTER["mute"] = "paid", False, True
+try:
+    routine()
+    ok("mensagem que não saiu dá erro", False)
+except RuntimeError:
+    pass
+ROUTER["mute"] = False
+r = routine()
+ok("e sai na próxima: pagamento confirmado e B3 vencida", len(r) == 1 and "confirmou o pagamento" in r[0] and "B3" in r[0], r)
+S.down.add("/api/engine/statuses")
+routine()
+S.down.clear()
+ok("B3 vencida não se repete depois de uma falha de leitura", routine() == [])
+seen = json.loads(FILE.read_text())
+y = next(iter(seen["years"]))
+FILE.write_text(json.dumps({**seen, "years": {**seen["years"], y: False}}))
+_r = P.ir_app.Ir._report_needs
+M = sys.modules["grana_ir_routine"].ir_app.Ir
+_m, M._report_needs = M._report_needs, lambda self, d: {int(y): {"ready": True, "free": True, "asked": True}}
+r = routine()
+ok("relatório pronto", len(r) == 1 and f"declaração {y} está pronto" in r[0] and routine() == [], r)
+M._report_needs = _m
+ok("a rotina não grava nada no Grana IR", len(W0()) == w)
+ok("no disco, só situação: sem valor, CPF nem nome", set(json.loads(FILE.read_text())) == {"b3", "months", "years", "reminded"} and not re.search("480|97.11|Ana|111222", FILE.read_text()))
+ok("arquivo privado", FILE.stat().st_mode & 0o77 == 0)
+
 print("6) acesso")
 ROUTER["down"] = True
 ok("Grana Bot fora do ar não vira conta desconectada", RPC["taxes"]()["error"]["code"] == "unreachable" and TOOLS["ir_status"]()["error"]["code"] == "unreachable")
@@ -293,5 +353,6 @@ ROUTER["down"] = False
 ok("todo pedido leva só app, rota e corpo", all(r == "apps_oauth" and set(b) <= {"app", "metodo", "rota", "corpo", "estado"} and b["app"] == manifest["id"] for r, b in ASKED))
 S.token = ""
 ok("acesso cancelado: a página pede para conectar", RPC["portfolio"]()["connected"] is False)
+ok("desconectada: a rotina cala e esquece", routine() == [] and not FILE.exists())
 ok("nada da conta fica no disco", not [p for p in Path(HOME).rglob("*") if p.is_file()])
 print(f"TUDO OK ({N})")
