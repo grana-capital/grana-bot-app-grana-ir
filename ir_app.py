@@ -1,0 +1,302 @@
+"""What the pages and the bot read, built from the Grana IR API. The tax itself always comes ready from the API; here there are
+only the sums and labels its own screens show."""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from zoneinfo import ZoneInfo
+
+from .ir_api import Api, IrError, Unreachable, month as valid_month
+
+LIMIT = 20000            # monthly stock sales under which swing trade profit is exempt
+MIN_DARF = 10            # the smallest DARF the tax authority takes
+TOLERANCE = 1            # paid and calculated amounts closer than this are the same
+POINTS = 160             # enough for a chart; the whole history can have thousands of days
+PERIODS = ("max", "last24Months", "last12Months", "yearToDate", "last30Days")
+METRICS = ("performance", "volatility", "drawdown")
+TYPES = {"acao": "Ação", "fii": "FII", "bdr": "BDR", "etf": "ETF", "opcao": "Opção"}
+BR = ZoneInfo("America/Sao_Paulo")
+
+
+def cents(v: float) -> float:
+    return math.floor(v * 100 + .5) / 100
+
+
+def num(v) -> float:
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+
+def obj(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def rows(v) -> list[dict]:
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def this_month() -> str:
+    return dt.datetime.now(BR).strftime("%Y-%m")
+
+
+def day(v) -> str | None:
+    """AAAA-MM-DD of an API date, or None."""
+    v = str(v or "")[:10]
+    try:
+        return dt.date.fromisoformat(v).isoformat()
+    except ValueError:
+        return None
+
+
+# -- monthly tax -------------------------------------------------------------------------------------------
+def state_of(m: dict, invoice: str | None, current: bool) -> str:
+    """What the month needs from the person, in the order the Grana IR screen decides it."""
+    charge, total = obj(m.get("charge")), num(m.get("total"))
+    status, has_invoice = charge.get("status"), bool(charge.get("invoiceId"))
+    if status == "informed":
+        return "informed"
+    if invoice == "paid":
+        return "paid"
+    if current:
+        return "open"
+    if status == "requested":
+        return "requested"
+    if status == "commit_failed":
+        return "failed"
+    if has_invoice:
+        return {"pending": "pending", "expired": "expired", "canceled": "canceled"}.get(invoice or "", "unknown")
+    if m.get("validationPeriodBlockReleaseDate"):
+        return "checking"
+    if charge.get("isChargeEnabled"):
+        return "to_pay"
+    if total == 0:
+        return "exempt"
+    if 0 < total < MIN_DARF:
+        return "accumulates"
+    return "to_pay" if total >= MIN_DARF else "none"
+
+
+def month_view(key: str, m: dict, invoices: dict | None, now: str) -> dict:
+    if "notAllowedCTAMessage" in m:
+        cta = obj(m["notAllowedCTAMessage"])
+        return {"month": key, "current": key == now, "state": "blocked",
+                "blocked": {"title": str(cta.get("title") or ""), "perks": [str(p) for p in cta.get("perks") or []]}}
+    charge, balance = obj(m.get("charge")), obj(m.get("balance"))
+    loss, tax, held = (obj(balance.get(k)) for k in ("accumulatedLoss", "tax", "withholding"))
+    informed, sales = obj(charge.get("informedPayment")), num(m.get("swingTradeStockTotalSales"))
+    current = key == now
+    view = {
+        "month": key, "current": current, "total": num(m.get("total")), "reconciled": m.get("isMonthReconciled") is not False,
+        "state": state_of(m, (invoices or {}).get(charge.get("invoiceId")), current),
+        "pay_from": day(m.get("validationPeriodBlockReleaseDate")), "stock_sales": sales,
+        "exemption": "over" if sales > LIMIT else "likely" if current else "exempt",
+        "loss": {"swing": num(loss.get("swingTrade")), "day": num(loss.get("dayTrade")), "fii": num(loss.get("reit"))},
+        "tax": {"swing": num(tax.get("swingTrade")), "day": num(tax.get("dayTrade")), "fii": num(tax.get("reit"))},
+        "withheld": {"swing_day": num(held.get("swingAndDayTrade")), "fii": num(held.get("reit"))},
+    }
+    if charge:
+        view["darf"] = {
+            "value": num(charge.get("value")), "due": day(charge.get("dueDate")), "late": str(charge.get("latePaymentMessage") or ""),
+            "items": [{"text": str(i.get("description") or ""), "value": cents(num(i.get("price")) * (num(i.get("quantity")) or 1))}
+                      for i in rows(charge.get("items"))],
+            "calculated": charge.get("calculatedAmount"), "accumulated_in": charge.get("accumulatedIn"),
+            "can_inform": charge.get("canInformPayment") is True and charge.get("calculatedAmount") is not None,
+            "open_invoice": bool(charge.get("openInvoice"))}
+    if informed:
+        view["informed"] = {"amount": num(informed.get("amount")), "at": day(informed.get("informedAt")),
+                            "by": {"user": "por você", "manager": f"por {informed.get('sourceName') or 'seu escritório'}"}.get(
+                                informed.get("source"), "pelo Grana"),
+                            "divergence": informed.get("divergence"), "corrected": bool(informed.get("correctionConfirmedAt"))}
+    return view
+
+
+# -- operations of a month ---------------------------------------------------------------------------------
+def is_stock(e: dict) -> bool:
+    """Swing trade in a stock, the only thing the monthly limit exempts. The API separates units; without it, the asset type."""
+    if e.get("swingTradeStock") is not None:
+        return bool(e["swingTradeStock"])
+    return e.get("positionType") == "Comum" and e.get("assetType") == "acao"
+
+
+def breakdown(events: list[dict]) -> dict:
+    def total(test):
+        return cents(sum(num(e.get("result")) for e in events if test(e.get("positionType"))))
+    d, f = total(lambda t: t == "Day trade"), total(lambda t: t == "FII")
+    s = total(lambda t: t not in ("Day trade", "FII"))
+    return {"total": cents(s + d + f), "swing": s, "day": d, "fii": f}
+
+
+def line_view(e: dict, date: str, likely_exempt: bool) -> dict:
+    result, price, avg, qty = (e.get(k) for k in ("result", "price", "averagePrice", "quantity"))
+    buy = e.get("operationType") == "Compra"
+    predicted = likely_exempt and is_stock(e) and not e.get("exempt")
+    exempt = bool(e.get("exempt")) or predicted
+    reverted = exempt and num(result) >= 0         # exemption reverts tax on profit, never the credit of a loss
+    gross = cents(price * qty) if price is not None and qty is not None else None
+    fees = None
+    if None not in (price, avg, qty, result):
+        fees = abs(cents((avg - price if buy else price - avg) * qty - result))
+    return {"date": date, "symbol": str(e.get("symbol") or ""), "operation": "Recompra" if buy else "Venda", "quantity": qty,
+            "type": "Day trade" if e.get("positionType") == "Day trade" else TYPES.get(e.get("assetType"), "Ação"),
+            "price": price, "average_price": avg, "gross": gross, "fees": fees,
+            "net": None if gross is None or fees is None else cents(gross + fees if buy else gross - fees),
+            "result": result, "rate": 0 if reverted else e.get("taxRate"), "tax": 0 if reverted else e.get("taxAmount"),
+            "situation": "loss" if num(result) < 0 else "exempt" if exempt else "taxable", "predicted": predicted}
+
+
+def events_view(key: str, data: dict, stock_sales: float | None, current: bool) -> dict:
+    """The sums use what the API settled; only the label of each line anticipates the exemption of the month still open."""
+    days = obj(data.get("events"))
+    flat = [(d, e) for d in sorted(days, reverse=True) for e in rows(days[d])]
+    events = [e for _, e in flat]
+    if events and all(e.get("result") is None for e in events):
+        return {"month": key, "blocked": True, "lines": []}
+    stocks = cents(sum(num(e.get("result")) for e in events if not e.get("exempt") and is_stock(e)))
+    likely = current and stock_sales is not None and stock_sales <= LIMIT and stocks >= 0
+    return {"month": key, "blocked": False, "taxable": breakdown([e for e in events if not e.get("exempt")]),
+            "exempt": breakdown([e for e in events if e.get("exempt")]), "lines": [line_view(e, d, likely) for d, e in flat]}
+
+
+# -- portfolio ---------------------------------------------------------------------------------------------
+def thin(points: list[dict]) -> list[dict]:
+    """At most POINTS of them, always keeping the first and the last."""
+    if len(points) <= POINTS:
+        return points
+    step = (len(points) - 1) / (POINTS - 1)
+    return [points[round(i * step)] for i in range(POINTS)]
+
+
+def metric_view(m: dict) -> dict:
+    user, hist = m.get("userMetric"), rows(m.get("histogram"))
+    everyone = sum(num(p.get("count")) for p in hist)
+    ibov = {day(p.get("date")): p.get("value") for p in rows(m.get("ibovHistory"))}
+    return {"user": user, "ibov": m.get("ibovMetric"),
+            "above": None if user is None or not everyone else
+            sum(num(p.get("count")) for p in hist if num(p.get("lowerBoundary")) < user) / everyone,
+            "histogram": [[num(p.get("lowerBoundary")), num(p.get("count"))] for p in hist],
+            "history": [[day(p.get("date")), num(p.get("value")), ibov.get(day(p.get("date")))] for p in thin(rows(m.get("userHistory")))]}
+
+
+def position_view(p: dict) -> dict:
+    review = bool(p.get("pendingReview"))
+    return {"ticker": str(p.get("ticker") or ""), "company": str(p.get("companyName") or ""), "type": str(p.get("equityType") or ""),
+            "shares": num(p.get("shares")), "value": num(p.get("value")), "close": p.get("closePrice"), "review": review,
+            "average": None if review else p.get("averagePrice"), "profit": None if review else p.get("grossUnrealizedProfit")}
+
+
+def dividend_view(p: dict) -> dict:
+    return {"ticker": str(p.get("equitySymbol") or ""), "type": str(p.get("typeLabel") or ""), "pay": day(p.get("paymentDate")),
+            "ex": day(p.get("exDate")), "quantity": num(p.get("equitiesQuantity")), "unit": num(p.get("amountPerEquities")),
+            "amount": num(p.get("amount"))}
+
+
+def dividends_view(d: dict, now: str) -> dict:
+    months = sorted(({"month": str(m.get("key") or "")[:7], "received": num(m.get("totalReceived")), "to_receive": num(m.get("totalToReceive"))}
+                     for m in rows(d.get("months"))), key=lambda m: m["month"])
+    years: dict[str, list[float]] = {}
+    for m in months:
+        years.setdefault(m["month"][:4], [0.0] * 12)[int(m["month"][5:7]) - 1] += m["received"]
+    totals, closed = [], int(now[5:7]) - 1
+    for i, (y, v) in enumerate(sorted(years.items())):
+        before, change = years.get(str(int(y) - 1)), None
+        cut = closed if y == now[:4] else 12       # the current year is compared over closed months only
+        if before and sum(before[:cut]):
+            change = (sum(v[:cut]) - sum(before[:cut])) / sum(before[:cut])
+        totals.append({"year": y, "total": cents(sum(v)), "months": v, "change": change, "first": i == 0, "current": y == now[:4]})
+    ever = d.get("totalReceivedAllTime")
+    return {"year": num(d.get("totalReceivedYtd")), "last12": num(d.get("totalReceivedLast12Months")),
+            "ever": cents(sum(m["received"] for m in months)) if ever is None else ever, "months": months, "years": totals,
+            "future": [dividend_view(p) for p in rows(d.get("futureProvisions"))],
+            "updating": d.get("provisionsUpdateStatus") == "updating", "as_of": day(d.get("b3FutureProvisionsReferenceDate"))}
+
+
+class Ir:
+    def __init__(self, api: Api):
+        self.api = api
+
+    def _ready(self, data: dict) -> dict:
+        """What every page needs to know first: is the brokerage data of this person already in Grana IR?"""
+        on, st = obj(obj(data.get("onboarding")).get("data")), obj(obj(data.get("statuses")).get("data"))
+        setup = obj(st.get("portfolioConfiguration"))      # the answer also has the CPF: it stops here
+        return {"b3": on.get("status") if "data" in obj(data.get("onboarding")) else "unknown", "b3_expired": st.get("b3iAuthorized") is False,
+                "b3_late": st.get("b3LoadDelayed") is True, "setup_incomplete": setup.get("isIncomplete") is True}
+
+    def taxes(self) -> dict:
+        got = self.api.many(monthly="/bff/income-tax/monthly", onboarding="/onboarding/status", statuses="/api/engine/statuses")
+        out = {"connected": True, **self._ready(got), "months": []}
+        if "error" in got["monthly"]:
+            return {**out, "error": got["monthly"]["error"]}
+        d = obj(got["monthly"]["data"])
+        months = {k: obj(v) for k, v in obj(d.get("monthlyIncomeTax")).items()}
+        ids = sorted({c["invoiceId"] for m in months.values() if (c := obj(m.get("charge"))).get("invoiceId")})
+        invoices = None
+        if ids:
+            try:
+                invoices = {i.get("_id"): i.get("status") for i in rows(self.api.call("POST", "/invoice/list", {"ids": ids}))}
+            except IrError:
+                pass         # those months say "could not check", never "to pay"
+        now = this_month()
+        return {**out, "updated": day(d.get("lastIntegration")), "setup_incomplete": bool(d.get("portfolioIncomplete")) and out["setup_incomplete"],
+                "months": [month_view(k[:7], months[k], invoices, now) for k in sorted(months)]}
+
+    def tax_events(self, month: str) -> dict:
+        month, now = valid_month(month), this_month()
+        reads = {"events": f"/bff/income-tax/events/{month}", **({"monthly": "/bff/income-tax/monthly"} if month == now else {})}
+        got = self.api.many(**reads)
+        if "error" in got["events"]:
+            return {"month": month, "error": got["events"]["error"]}
+        cur = obj(obj(obj(obj(got.get("monthly")).get("data")).get("monthlyIncomeTax")).get(month))
+        return events_view(month, obj(got["events"]["data"]), cur.get("swingTradeStockTotalSales"), month == now)
+
+    def portfolio(self) -> dict:
+        got = self.api.many(metrics="/v2/portfolio", positions="/api/engine/portfolio/positions/current",
+                            dividends="/api/engine/portfolio/provisions/summary", onboarding="/onboarding/status", statuses="/api/engine/statuses")
+        out = {"connected": True, **self._ready(got), "errors": [k for k in ("metrics", "positions", "dividends") if "error" in got[k]]}
+        if "data" in got["metrics"]:
+            periods = obj(obj(got["metrics"]["data"]).get("periods"))
+            out["periods"] = {p: {m: metric_view(obj(periods[p].get(m))) for m in METRICS} for p in PERIODS if obj(periods.get(p))}
+        if "data" in got["positions"]:
+            d = obj(got["positions"]["data"])
+            out["positions"] = sorted((position_view(p) for p in rows(d.get("positions"))), key=lambda p: -p["value"])
+            out["positions_at"] = day(d.get("date"))
+        if "data" in got["dividends"]:
+            out["dividends"] = dividends_view(obj(got["dividends"]["data"]), this_month())
+        return out
+
+    def dividends_month(self, month: str) -> dict:
+        month = valid_month(month)
+        return {"month": month, "items": [dividend_view(p) for p in rows(self.api.call("GET", f"/api/engine/portfolio/provisions/received/{month}"))]}
+
+    def tax_return(self) -> dict:
+        got = self.api.many(years="/tax-returns", now="/tax-return", onboarding="/onboarding/status", statuses="/api/engine/statuses")
+        out = {"connected": True, **self._ready(got)}
+        if "error" in got["years"]:
+            return {**out, "error": got["years"]["error"]}
+        d, need = obj(got["years"]["data"]), obj(obj(obj(got["now"]).get("data")).get("requirements"))
+
+        def year(y: dict) -> dict:
+            kinds = y.get("availableTypes") or []
+            return {"year": y.get("reportSubmissionYear"), "title": str(y.get("title") or ""), "subtitle": str(y.get("subtitle") or ""),
+                    "status": y.get("status"), "copy_paste": "COPY_AND_PASTE" in kinds, "prefilled": "PRE_FILLED" in kinds}
+        return {**out, "credits": obj(d.get("credits")).get("balance"), "current": year(obj(d.get("current"))),
+                "previous": [year(y) for y in rows(d.get("previous"))], "pending": {
+                    "setup": d.get("portfolioConfiguration") is False or need.get("configuration") is False,
+                    "review": need.get("reconciliation") is False}}
+
+    # -- the only two writes, and only from the page, after the person confirms ---------------------------------
+    def _write(self, *call) -> dict:
+        try:
+            self.api.call(*call)
+        except Unreachable:
+            raise IrError("unsure", "O Grana IR não respondeu, e não sei se a mudança ficou salva. Confira o mês antes de tentar de novo.") from None
+        return {"ok": True}
+
+    def inform_payment(self, month: str, amount=None) -> dict:
+        payment = {"referenceMonth": valid_month(month)}
+        if amount is not None:
+            if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 < amount < 1e9:
+                raise IrError("amount", "Confira o valor pago.")
+            payment["amount"] = cents(amount)
+        return self._write("POST", "/income-tax/charge/informed-payment", {"payments": [payment]})
+
+    def remove_informed_payment(self, month: str) -> dict:
+        return self._write("DELETE", f"/income-tax/charge/informed-payment/{valid_month(month)}")

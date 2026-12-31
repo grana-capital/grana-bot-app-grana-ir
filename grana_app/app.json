@@ -1,0 +1,62 @@
+{
+ "id": "grana-ir",
+ "name": "Grana IR",
+ "category": "Finanças",
+ "about": "As telas do Grana IR aqui dentro: carteira e proventos, imposto de renda mês a mês e a situação da sua declaração. Você também pode perguntar na conversa, por exemplo “quanto de imposto eu tenho este mês?”.",
+ "access": [
+  "A sua conta do Grana IR. Você entra nesta tela com o mesmo e-mail e senha. A senha é usada só para entrar e não fica guardada. O acesso fica cifrado na máquina do seu Grana Smart e sai dela quando você desconecta ou remove o app.",
+  "Sua carteira, seus proventos, o imposto calculado mês a mês e a situação da sua declaração."
+ ],
+ "limits": "Não gera cobrança, não paga DARF e não pede relatório da declaração: isso você faz no Grana IR. A única mudança que faz na sua conta é marcar ou desmarcar um DARF como já pago, quando você confirma na tela.",
+ "pages": [
+  {
+   "file": "carteira.html",
+   "title": "Carteira",
+   "name": "Carteira",
+   "summary": "Rentabilidade, ativos e proventos.",
+   "menu": {
+    "group": "Grana IR",
+    "icon": "carteira"
+   }
+  },
+  {
+   "file": "imposto.html",
+   "title": "IR Mensal",
+   "name": "IR Mensal",
+   "summary": "Imposto, isenção e operações de cada mês.",
+   "menu": {
+    "group": "Grana IR",
+    "icon": "imposto"
+   }
+  },
+  {
+   "file": "declaracao.html",
+   "title": "Declaração",
+   "name": "Declaração",
+   "summary": "Situação da declaração de cada ano.",
+   "menu": {
+    "group": "Grana IR",
+    "icon": "declaracao"
+   }
+  }
+ ],
+ "services": [
+  "portfolio",
+  "provisions_month",
+  "taxes",
+  "tax_events",
+  "tax_return"
+ ],
+ "actions": [
+  "inform_payment",
+  "remove_informed_payment"
+ ],
+ "start": {
+  "label": "Ver meu imposto",
+  "prompt": "Quanto de imposto de renda sobre investimentos eu tenho para pagar?"
+ },
+ "account": {
+  "title": "Conta do Grana IR",
+  "button": "Conectar o Grana IR"
+ }
+}

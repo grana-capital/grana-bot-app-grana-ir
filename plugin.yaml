@@ -1,0 +1,11 @@
+name: app-grana-ir
+version: 0.1.0
+description: "Seu imposto mensal, sua carteira e sua declaração do Grana IR."
+author: Grana Capital
+kind: standalone
+provides_tools:
+  - ir_status
+  - ir_tax_month
+  - ir_portfolio
+  - ir_dividends
+  - ir_tax_return

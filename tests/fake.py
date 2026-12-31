@@ -1,0 +1,145 @@
+"""A fake Grana IR with invented data, in the shape of the real answers. Nothing here belongs to a real person."""
+import datetime as dt
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from zoneinfo import ZoneInfo
+
+NOW = dt.datetime.now(ZoneInfo("America/Sao_Paulo"))
+
+
+def back(n: int) -> str:
+    """AAAA-MM, n months ago."""
+    k = NOW.year * 12 + NOW.month - 1 - n
+    return f"{k // 12}-{k % 12 + 1:02d}"
+
+
+ZERO = {"swingTrade": 0, "dayTrade": 0, "reit": 0}
+
+
+def tax(total, sales=0, charge=None, **more):
+    return {"total": total, "isMonthReconciled": True, "swingTradeStockTotalSales": sales, **({"charge": charge} if charge else {}),
+            "balance": {"accumulatedLoss": {**ZERO, "dayTrade": -320.5}, "tax": {**ZERO, "swingTrade": total},
+                        "withholding": {"swingAndDayTrade": 1.35, "reit": 0}}, **more}
+
+
+def charge(value, status="pending", **more):
+    return {"value": value, "status": status, "canChargeAutomatically": True, "paymentMethodsAvailable": ["pix"], "hasReceiptFile": False,
+            "dueDate": f"{back(0)}-28T00:00:00.000Z", "createdAt": f"{back(0)}-01T00:00:00.000Z", "calculatedAmount": value,
+            "items": [{"description": "Imposto de renda", "price": value, "quantity": 1}], **more}
+
+
+def event(symbol, result, **more):
+    return {"symbol": symbol, "result": result, "taxAmount": round(max(result, 0) * .15, 2), "quantity": 100, "positionType": "Comum",
+            "assetType": "acao", "operationType": "Venda", "taxRate": .15, "price": 30.0, "averagePrice": 25.0, "exempt": False, **more}
+
+
+class State:
+    def __init__(self):
+        self.calls, self.down, self.token, self.n = [], set(), "t0ken-de-teste", 0
+        self.password = "senha-certa"
+        self.invoices = {"inv-paid": "paid", "inv-open": "pending"}
+        self.months = {
+            back(6): {"notAllowedCTAMessage": {"title": "Assine para ver este mês", "perks": ["Todos os meses liberados"]}},
+            back(5): tax(0, 12000), back(4): tax(6.4, 25000), back(3): tax(210.15, 31000, charge(210.15, invoiceId="inv-paid", isChargeEnabled=True)),
+            back(2): tax(95.2, 28000, charge(97.11, invoiceId="inv-open", isChargeEnabled=True)),
+            back(1): tax(480, 43000, charge(480, isChargeEnabled=True, canInformPayment=True)), back(0): tax(75, 8000)}
+        self.events = {back(1): {"result": {}, "events": {
+            f"{back(1)}-10": [event("PETR4", 497.0), event("XPML11", -80.0, positionType="FII", assetType="fii")],
+            f"{back(1)}-21": [event("VALE3", 1200.0, exempt=True)]}},
+            back(0): {"result": {}, "events": {f"{back(0)}-02": [event("ITUB4", 500.0), event("BOVA11", 60.0, assetType="etf")]}}}
+        self.onboarding = {"status": "completed", "processes": [], "documentNumber": "11122233344"}
+        self.statuses = {"b3iAuthorized": True, "b3LoadDelayed": False, "portfolioConfiguration": {"isIncomplete": False}}
+
+    def metrics(self):
+        days = [(NOW.date() - dt.timedelta(days=i)).isoformat() + "T00:00:00.000Z" for i in range(400, -1, -1)]
+        hist = [{"lowerBoundary": round(-.3 + i * .05, 2), "count": c} for i, c in enumerate([2, 5, 12, 30, 60, 90, 70, 40, 20, 8, 3])]
+        one = {"userMetric": .1234, "ibovMetric": .08, "histogram": hist,
+               "userHistory": [{"date": d, "value": i * .0003} for i, d in enumerate(days)],
+               "ibovHistory": [{"date": d, "value": i * .0002} for i, d in enumerate(days)]}
+        return {"periods": {p: {"performance": one, "volatility": {**one, "userMetric": .21}, "drawdown": {**one, "userMetric": .12}}
+                            for p in ("max", "last12Months", "last30Days")}}
+
+    def positions(self):
+        p = lambda t, n, k, q, v, **m: {"ticker": t, "companyName": n, "equityType": k, "shares": q, "closePrice": v / q, "value": v,
+                                        "averagePrice": v / q * .9, "grossUnrealizedProfit": v * .1, **m}
+        return {"date": NOW.date().isoformat(), "positions": [
+            p("PETR4", "Petrobras", "Ação", 300, 9600), p("BOVA11", "iShares Ibovespa", "ETF", 100, 13200),
+            p("XPML11", "XP Malls", "FII", 40, 4400), p("AAPL34", "Apple", "BDR", 60, 3300, pendingReview=True),
+            p("<b>X</b>", "Nome <img src=x onerror=alert(1)>", "Ação", 10, 100)]}
+
+    def dividends(self):
+        d = lambda t, a, day: {"equitySymbol": t, "amount": a, "amountPerEquities": a / 100, "equitiesQuantity": 100, "typeLabel": "Dividendo",
+                               "paymentDate": day, "exDate": f"{back(1)}-05"}
+        return {"totalReceivedYtd": 900.0, "totalReceivedLast12Months": 1450.5, "provisionsUpdateStatus": "updated",
+                "months": [{"key": back(i), "totalReceived": 50.0 + i * 5, "totalToReceive": 30 if i == 0 else 0} for i in range(20)],
+                "futureProvisions": [d("PETR4", 120.0, f"{back(-1)}-15"), d("XPML11", 36.8, None)]}
+
+
+def serve(state: State):
+    class H(BaseHTTPRequestHandler):
+        def _answer(self, st, body=None):
+            b = b"" if body is None else json.dumps(body).encode()
+            self.send_response(st)
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+
+        def _do(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"null") if n else None
+            s, call = state, (self.command, self.path)
+            s.calls.append((*call, body, dict(self.headers)))
+            if self.path in s.down:
+                return self._answer(503)
+            user = {"name": "Ana Teste", "email": "ana@exemplo.com"}
+            if call == ("POST", "/api/v1/login"):
+                if body["password"] != s.password:
+                    return self._answer(401, {"errors": {"user_authentication": ["inválido"]}})
+                return self._answer(200, {"auth_token": s.token, "user": user})
+            if self.headers.get("Authorization") != f"Bearer {s.token}":
+                return self._answer(401, {})
+            if call == ("POST", "/api/v1/refresh_token"):
+                s.n += 1
+                s.token = f"t0ken-novo-{s.n}"
+                return self._answer(200, {"auth_token": s.token})
+            if call == ("POST", "/invoice/list"):
+                return self._answer(200, [{"_id": i, "status": s.invoices[i]} for i in body["ids"]])
+            if call == ("POST", "/income-tax/charge/informed-payment"):
+                p = body["payments"][0]
+                c = s.months[p["referenceMonth"]]["charge"]
+                if not c.get("canInformPayment"):
+                    return self._answer(409, {"message": "Este mês já foi pago."})
+                a = p.get("amount", c["calculatedAmount"])
+                c.update(status="informed", canInformPayment=False, informedPayment={
+                    "source": "user", "amount": a, "informedAt": NOW.isoformat(), "calculatedAmountWithFees": c["calculatedAmount"],
+                    "divergence": "lower" if a < c["calculatedAmount"] - 1 else None})
+                return self._answer(200, {})
+            if m := re.fullmatch(r"/income-tax/charge/informed-payment/(.{7})", self.path):
+                c = s.months[m[1]]["charge"]
+                c.pop("informedPayment")
+                c.update(status="pending", canInformPayment=True)
+                return self._answer(204)
+            if m := re.fullmatch(r"/bff/income-tax/events/(.{7})", self.path):
+                return self._answer(200, s.events.get(m[1], {"result": None, "events": {}}))
+            if re.fullmatch(r"/api/engine/portfolio/provisions/received/.{7}", self.path):
+                return self._answer(200, s.dividends()["futureProvisions"][:1])
+            year = lambda y, st, kinds: {"reportSubmissionYear": y, "title": f"Declaração {y}", "subtitle": f"Ano-base {y - 1}", "status": st,
+                                         "availableTypes": kinds, "reconciliation": True}
+            got = {"/bff/income-tax/monthly": lambda: {"portfolioIncomplete": False, "lastIntegration": NOW.isoformat(), "monthlyIncomeTax": s.months},
+                   "/onboarding/status": lambda: s.onboarding, "/api/engine/statuses": lambda: s.statuses, "/v2/portfolio": s.metrics,
+                   "/api/engine/portfolio/positions/current": s.positions, "/api/engine/portfolio/provisions/summary": s.dividends,
+                   "/tax-return": lambda: {"reportSubmissionYear": str(NOW.year), "requirements": {"reconciliation": False, "configuration": True}},
+                   "/tax-returns": lambda: {"portfolioConfiguration": True, "credits": {"balance": 1}, "current": year(NOW.year, "locked", ["COPY_AND_PASTE", "PRE_FILLED"]),
+                                            "previous": [year(NOW.year - 1, "unlocked", ["COPY_AND_PASTE"])]}}.get(self.path)
+            return self._answer(200, got()) if got and self.command == "GET" else self._answer(404, {})
+
+        do_GET = do_POST = do_DELETE = _do
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_port}"

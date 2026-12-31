@@ -1,0 +1,77 @@
+<style>
+/* shared:start (same block in the three pages) */
+:root,:root[data-tema=claro],:root[data-tema=escuro]{color-scheme:dark;--bg:#273040;--bg2:#2F3848;--bg3:#262E3D;--ink:#fff;--mut:#E3ECF9;--dim:#A3B2C8;--line:#3E495B;--line2:#3E495B;--acc:#00E676;--accFill:#00E676;--accInk:#0B1320;--red:#FF7B83;--amb:#F8BE20;--blue:#BDE9FF;--badFill:#C9323C;--c1:#00E676;--c2:#A2F6CE;--c3:#F8BE20;--c4:#40C4FF;--c5:#B388FF;--c6:#FF80AB;--c7:#64FFDA;--c8:#FF9F43;--c9:#8395AF}
+html,html.gb-emb{background:#273040!important}
+body.gb{background:#273040;color:var(--ink);font-family:"Open Sans",var(--font-sans);min-height:100vh;box-sizing:border-box}
+.ir h1,.ir h2,.ir h3{font-family:Montserrat,var(--font-display);color:var(--ink);letter-spacing:0;margin:0}
+.ir h1{font-size:24px;line-height:32px}.ir h2{font-size:20px;line-height:24px}.ir h3{font-size:16px;line-height:24px}
+.ir p{margin:0;max-width:none;color:var(--mut);font-size:14px;line-height:20px}
+.ir small,.ir .m{color:var(--dim);font-size:12px;line-height:16px}
+.ir .c{background:var(--bg2);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.2);min-width:0;margin-top:16px}
+.ir .f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ir .j{justify-content:space-between}
+.ir .l{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}.ir .l:first-of-type{border-top:0}
+.ir .l>*:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ir button{font:inherit;color:inherit;cursor:pointer}
+.ir button:focus-visible,.ir summary:focus-visible,.ir input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ir .b{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-size:14px;font-weight:700}
+.ir .b.p{background:var(--acc);color:var(--accInk)}.ir .b:disabled{opacity:.5;cursor:default}
+.ir .pill{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid transparent;background:var(--bg2);color:var(--mut);font-size:14px;white-space:nowrap}
+.ir .pill[aria-pressed=true]{border-color:var(--acc);color:#fff;font-weight:700}
+.ir .row{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.ir .tag{flex:none;white-space:nowrap;border:0;border-radius:999px;padding:2px 10px;font-size:12px;background:var(--line);color:#fff}
+.ir .g{color:var(--acc)}.ir .r{color:var(--red)}.ir .a{color:var(--amb)}.ir .i{color:var(--blue)}
+.ir .aviso{border:1px solid var(--amb)}
+.ir .big{font-size:28px;line-height:36px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.ir input[type=text],.ir input[type=search]{width:100%;box-sizing:border-box;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--dim);background:var(--bg3);color:#fff;font:inherit;font-size:16px}
+.ir summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}.ir summary::-webkit-details-marker{display:none}
+.ir dialog{margin:auto;border:0;border-radius:16px;background:var(--bg2);color:#fff;padding:24px;width:min(440px,calc(100vw - 32px));box-sizing:border-box}.ir dialog::backdrop{background:rgba(0,0,0,.6)}
+.ir dialog>*+*{margin-top:12px}
+.ir #lista{margin-top:16px}.ir .big+.l{margin-top:8px}
+/* shared:end */
+.ir .dois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 16px}
+</style>
+<div class="ir">
+<h1>Declaração</h1>
+<div id="corpo"><p style="margin-top:16px">Carregando…</p></div>
+</div>
+<script>
+/* shared:start (same block in the three pages) */
+const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
+const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
+const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
+const bloco=(t,p,b)=>'<section class="c"><h2>'+esc(t)+'</h2><p style="margin:8px 0 16px">'+esc(p)+'</p>'+(b||'')+'</section>';
+const REDO='<button type="button" class="b" data-do="reler">Carregar novamente</button>';
+/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
+function parada(d){
+  if(d.connected===false) return bloco('Conecte o seu Grana IR','Entre com o mesmo e-mail e senha do Grana IR em Apps → Grana IR.','<button type="button" class="b p" data-do="apps">Abrir Apps</button>');
+  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Faça isso em '+SITE+' e volte aqui.',REDO);
+  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO);
+  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO);
+  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO);
+  return ''}
+const avisos=d=>(d.b3_expired?'<section class="c aviso"><p>A permissão da B3 venceu e os números podem estar velhos. Renove em '+SITE+'.</p></section>':'')
+  +(d.b3_late?'<section class="c aviso"><p>Instabilidade na B3: dados serão atualizados assim que normalizar.</p></section>':'')
+  +(d.setup_incomplete?'<section class="c aviso"><h3>Configuração de Carteira</h3><p>Ainda falta um passo para você ter a sua Carteira totalmente configurada. Faça em '+SITE+'/configurar-carteira.</p></section>':'');
+const DO={apps:()=>GB.ir('#apps'),reler:()=>{$('#corpo').innerHTML='<p style="margin-top:16px">Carregando…</p>'; ler()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&DO[b.dataset.do]) DO[b.dataset.do](b)});
+let D=null, visto='';
+const buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
+const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
+const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO); GB.contexto({erro:'a página não conseguiu falar com o app'})};
+const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
+const iniciar=()=>{GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
+/* shared:end */
+const FONTE='tax_return', ST={unavailable:['Ainda não liberada','a'],locked:['Solicitar','i'],unlocked:['Disponível','g']};
+const est=y=>{const s=ST[y.status]||[y.status||'','']; return '<span class="tag '+s[1]+'">'+esc(s[0])+'</span>'};
+const NOMES=y=>[y.copy_paste&&'Relatório Copia & Cola',y.prefilled&&'Preenchimento Automático'].filter(Boolean);
+const cam=(t,p,k,on)=>'<section class="c"><h2>'+t+'</h2><p style="margin:8px 0 16px">'+p+'</p>'+(on?'<button type="button" class="b p" data-do="link" data-k="'+t+'">Pedir o link na conversa</button>':'<small>Não disponível para este ano.</small>')+'</section>';
+function desenhar(){
+  const a=D.current, p=D.pending; let h=avisos(D)+'<p style="margin-top:12px">Como você quer resolver sua <b>Declaração '+esc(a.year||'')+'</b>?</p><div class="f" style="margin-top:12px">'+est(a)+(a.subtitle?'<small>'+esc(a.subtitle)+'</small>':'')+(D.credits!=null?'<small>Créditos: '+esc(D.credits)+'</small>':'')+'</div>';
+  if(p.setup||p.review) h+='<section class="c aviso"><h2>Pendências</h2>'+(p.setup&&!D.setup_incomplete?'<p style="margin-top:8px"><b>Configuração de Carteira.</b> Falta configurar a carteira em '+SITE+'/configurar-carteira.</p>':'')+(p.review?'<p style="margin-top:8px"><b>Carteira em revisão.</b> Os dados da B3 precisam de um ajuste da equipe do Grana antes de gerar a declaração.</p>':'')+'</section>';
+  h+='<div class="dois">'+cam('Preenchimento Automático','Importe automaticamente seus dados para o Programa da Receita. Use no computador em que ele está instalado.','',a.prefilled)
+    +cam('Relatório Copia & Cola','Receba um tutorial com todos os seus dados para copiar e colar no Programa da Receita.','',a.copy_paste)+'</div><p style="margin-top:12px"><small>O pedido é feito em '+SITE+'/declaracao e pode usar o seu crédito.</small></p>';
+  if(D.previous.length) h+='<section class="c"><h2 style="margin-bottom:8px">Anos anteriores</h2>'+D.previous.map(y=>'<div class="l"><span><b>'+esc(y.title||y.year)+'</b><br><small>'+esc(NOMES(y).join(' · ')||y.subtitle)+'</small></span>'+est(y)+'</div>').join('')+'</section>';
+  $('#corpo').innerHTML=h; GB.contexto(D)}
+DO.link=b=>GB.pedir('Me manda o link da Declaração '+(D.current.year||'')+' ('+b.dataset.k+') no Grana IR');
+iniciar();
+</script>
