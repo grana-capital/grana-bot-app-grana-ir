@@ -1,5 +1,5 @@
 <style>
-/* shared:start (same block in the three pages) */
+/* shared:start (same block in every page) */
 :root,:root[data-tema=claro],:root[data-tema=escuro]{color-scheme:dark;--bg:#273040;--bg2:#2F3848;--bg3:#262E3D;--ink:#fff;--mut:#E3ECF9;--dim:#A3B2C8;--line:#3E495B;--line2:#3E495B;--acc:#00E676;--accFill:#00E676;--accInk:#0B1320;--red:#FF7B83;--amb:#F8BE20;--blue:#BDE9FF;--badFill:#C9323C;--c1:#00E676;--c2:#A2F6CE;--c3:#F8BE20;--c4:#40C4FF;--c5:#B388FF;--c6:#FF80AB;--c7:#64FFDA;--c8:#FF9F43;--c9:#8395AF}
 html,html.gb-emb{background:#273040!important}
 body.gb{background:#273040;color:var(--ink);font-family:"Open Sans",var(--font-sans);min-height:100vh;box-sizing:border-box}
@@ -40,7 +40,7 @@ body.gb{background:#273040;color:var(--ink);font-family:"Open Sans",var(--font-s
 <dialog id="folha" aria-modal="true" aria-labelledby="fT"></dialog>
 </div>
 <script>
-/* shared:start (same block in the three pages) */
+/* shared:start (same block in every page) */
 const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
 const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
 const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
@@ -49,15 +49,15 @@ const REDO='<button type="button" class="b" data-do="reler">Carregar novamente</
 /* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
 function parada(d){
   if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.','<button type="button" class="b p" data-do="apps">Abrir Apps</button>');
-  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Faça isso em '+SITE+' e volte aqui.',REDO);
+  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.','<button type="button" class="b p" data-do="b3">Vincular a B3</button>');
   if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO);
   if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO);
   if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO);
   return ''}
-const avisos=d=>(d.b3_expired?'<section class="c aviso"><p>A permissão da B3 venceu e os números podem estar velhos. Renove em '+SITE+'.</p></section>':'')
+const avisos=d=>(d.b3_expired?'<section class="c aviso"><p>A permissão da B3 venceu e os números podem estar velhos. </p><button type="button" class="b" style="margin-top:12px" data-do="b3">Renovar a permissão</button></section>':'')
   +(d.b3_late?'<section class="c aviso"><p>Instabilidade na B3: dados serão atualizados assim que normalizar.</p></section>':'')
-  +(d.setup_incomplete?'<section class="c aviso"><h3>Configuração de Carteira</h3><p>Ainda falta um passo para você ter a sua Carteira totalmente configurada. Faça em '+SITE+'/configurar-carteira.</p></section>':'');
-const DO={apps:()=>GB.ir('#apps'),reler:()=>{$('#corpo').innerHTML='<p style="margin-top:16px">Carregando…</p>'; ler()}};
+  +(d.setup_incomplete?'<section class="c aviso"><h3>Configuração de Carteira</h3><p>Ainda falta um passo para você ter a sua Carteira totalmente configurada. </p><button type="button" class="b" style="margin-top:12px" data-do="configurar">Continuar configuração</button></section>':'');
+const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),reler:()=>{$('#corpo').innerHTML='<p style="margin-top:16px">Carregando…</p>'; ler()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&DO[b.dataset.do]) DO[b.dataset.do](b)});
 let D=null, visto='';
 const buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});

@@ -1,0 +1,118 @@
+<style>
+/* shared:start (same block in every page) */
+:root,:root[data-tema=claro],:root[data-tema=escuro]{color-scheme:dark;--bg:#273040;--bg2:#2F3848;--bg3:#262E3D;--ink:#fff;--mut:#E3ECF9;--dim:#A3B2C8;--line:#3E495B;--line2:#3E495B;--acc:#00E676;--accFill:#00E676;--accInk:#0B1320;--red:#FF7B83;--amb:#F8BE20;--blue:#BDE9FF;--badFill:#C9323C;--c1:#00E676;--c2:#A2F6CE;--c3:#F8BE20;--c4:#40C4FF;--c5:#B388FF;--c6:#FF80AB;--c7:#64FFDA;--c8:#FF9F43;--c9:#8395AF}
+html,html.gb-emb{background:#273040!important}
+body.gb{background:#273040;color:var(--ink);font-family:"Open Sans",var(--font-sans);min-height:100vh;box-sizing:border-box}
+.ir h1,.ir h2,.ir h3{font-family:Montserrat,var(--font-display);color:var(--ink);letter-spacing:0;margin:0}
+.ir h1{font-size:24px;line-height:32px}.ir h2{font-size:20px;line-height:24px}.ir h3{font-size:16px;line-height:24px}
+.ir p{margin:0;max-width:none;color:var(--mut);font-size:14px;line-height:20px}
+.ir small,.ir .m{color:var(--dim);font-size:12px;line-height:16px}
+.ir .c{background:var(--bg2);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.2);min-width:0;margin-top:16px}
+.ir .f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ir .j{justify-content:space-between}
+.ir .l{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}.ir .l:first-of-type{border-top:0}
+.ir .l>*:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ir button{font:inherit;color:inherit;cursor:pointer}
+.ir button:focus-visible,.ir summary:focus-visible,.ir input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ir .b{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-size:14px;font-weight:700}
+.ir .b.p{background:var(--acc);color:var(--accInk)}.ir .b:disabled{opacity:.5;cursor:default}
+.ir .pill{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid transparent;background:var(--bg2);color:var(--mut);font-size:14px;white-space:nowrap}
+.ir .pill[aria-pressed=true]{border-color:var(--acc);color:#fff;font-weight:700}
+.ir .row{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.ir .tag{flex:none;white-space:nowrap;border:0;border-radius:999px;padding:2px 10px;font-size:12px;background:var(--line);color:#fff}
+.ir .g{color:var(--acc)}.ir .r{color:var(--red)}.ir .a{color:var(--amb)}.ir .i{color:var(--blue)}
+.ir .aviso{border:1px solid var(--amb)}
+.ir .big{font-size:28px;line-height:36px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.ir input[type=text],.ir input[type=search]{width:100%;box-sizing:border-box;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--dim);background:var(--bg3);color:#fff;font:inherit;font-size:16px}
+.ir summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}.ir summary::-webkit-details-marker{display:none}
+.ir dialog{margin:auto;border:0;border-radius:16px;background:var(--bg2);color:#fff;padding:24px;width:min(440px,calc(100vw - 32px));box-sizing:border-box}.ir dialog::backdrop{background:rgba(0,0,0,.6)}
+.ir dialog>*+*{margin-top:12px}
+.ir #lista{margin-top:16px}.ir .big+.l{margin-top:8px}
+/* shared:end */
+.ir .campo{padding:12px 0;border-top:1px solid var(--line)}.ir .campo:first-of-type{border-top:0}.ir .campo label{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:14px}.ir .campo small{display:block;margin-top:6px}
+</style>
+<div class="ir">
+<h1>Configurar carteira</h1>
+<div id="corpo"><p style="margin-top:16px">Carregando…</p></div>
+</div>
+<script>
+/* shared:start (same block in every page) */
+const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
+const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
+const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
+const bloco=(t,p,b)=>'<section class="c"><h2>'+esc(t)+'</h2><p style="margin:8px 0 16px">'+esc(p)+'</p>'+(b||'')+'</section>';
+const REDO='<button type="button" class="b" data-do="reler">Carregar novamente</button>';
+/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
+function parada(d){
+  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.','<button type="button" class="b p" data-do="apps">Abrir Apps</button>');
+  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.','<button type="button" class="b p" data-do="b3">Vincular a B3</button>');
+  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO);
+  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO);
+  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO);
+  return ''}
+const avisos=d=>(d.b3_expired?'<section class="c aviso"><p>A permissão da B3 venceu e os números podem estar velhos. </p><button type="button" class="b" style="margin-top:12px" data-do="b3">Renovar a permissão</button></section>':'')
+  +(d.b3_late?'<section class="c aviso"><p>Instabilidade na B3: dados serão atualizados assim que normalizar.</p></section>':'')
+  +(d.setup_incomplete?'<section class="c aviso"><h3>Configuração de Carteira</h3><p>Ainda falta um passo para você ter a sua Carteira totalmente configurada. </p><button type="button" class="b" style="margin-top:12px" data-do="configurar">Continuar configuração</button></section>':'');
+const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),reler:()=>{$('#corpo').innerHTML='<p style="margin-top:16px">Carregando…</p>'; ler()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&DO[b.dataset.do]) DO[b.dataset.do](b)});
+let D=null, visto='';
+let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
+const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
+const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO); GB.contexto({erro:'a página não conseguiu falar com o app'})};
+const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
+const iniciar=()=>{GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
+/* shared:end */
+let ano=/^20\d\d$/.test(GB.params.ano||'')?+GB.params.ano:null, abre='', total=false; const FONTE='setup';
+
+const erroF='<p id="fE" class="r" role="alert" style="margin-top:12px"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
+/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
+async function age(b,nome,params,indo){const t=b.textContent; b.disabled=true; b.textContent=indo||'Aguarde…'; diz(''); let r;
+  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
+  if(b.isConnected){b.disabled=false; b.textContent=t}
+  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
+
+buscar=()=>GB.servico('setup',ano?{year:ano}:{}).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
+const val=t=>{t=t.trim().replace(/^R\$\s*/,''); return /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)?+t.replace(/\./g,'').replace(',','.'):null}, br=v=>v==null?'':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cent=v=>Math.round(v*100)/100, longe=(a,b)=>b>0&&a>0&&(a/b>=5||a/b<=.2), destoa=(p,m)=>longe(m,p.close)&&(!(p.hint>0)||longe(m,p.hint));
+const cheio=S=>Object.values(S.loss).every(v=>v!=null), falta=L=>L.filter(p=>p.price==null).length, cotas=n=>'Quantidade: '+GB.num(Math.abs(n),n%1?4:0);
+function anosTela(){return '<section class="c"><h2>A partir de que ano o Grana IR deve apurar seu IR?</h2><p style="margin:8px 0 12px">Se você já declarou anos anteriores por conta própria, pode começar de um ano mais recente. Você confere tudo antes de confirmar.</p><div class="f">'
+  +D.years.map(y=>'<button type="button" class="pill" data-do="ano" data-k="'+y.year+'" aria-pressed="'+(y.year===ano)+'">'+y.year+'</button>').join('')+'</div>'+anoNota()+'</section>'}
+function anoNota(){const y=D.years.find(x=>x.year===ano), S=D.setup; if(!y||!S) return ''; const div=D.years.some(x=>x.tag==='divergent');
+  return (div&&y.tag==='reconciled'?'<p class="g" style="margin-top:12px">Com esse ano, a sua Declaração não precisa de revisão manual da equipe do Grana.</p>':y.tag==='divergent'?'<p class="a" style="margin-top:12px">Começar em '+y.year+' não resolve todas as divergências da carteira. Ainda será preciso uma revisão manual.</p>':'')
+   +(S.impacts===null?'<p class="a" style="margin-top:12px">Não consegui verificar se este ano afeta impostos ou declarações que você já fez.</p>':S.impacts.map(t=>'<p class="a" style="margin-top:12px">'+esc(t)+'</p>').join(''))}
+function campo(id,nome,lado,v,nota){return '<div class="campo"><label for="'+id+'"><b>'+esc(nome)+'</b><small>'+esc(lado)+'</small></label><input type="text" inputmode="decimal" placeholder="0,00" id="'+id+'" value="'+br(v)+'"><small data-nota="'+id+'">'+(nota||'')+'</small></div>'}
+const pe=(k,t)=>erroF+'<div class="f" style="margin-top:16px"><button type="button" class="b p" data-do="salvar" data-k="'+k+'">'+t+'</button><button type="button" class="b" data-do="abrir" data-k="">Voltar</button></div>';
+function secao(k,t,sub,ok,resumo){return '<section class="c"><div class="f j"><h2>'+t+'</h2><button type="button" class="b" data-do="abrir" data-k="'+k+'">'+(ok?'Editar':'Preencher')+'</button></div><small>'+sub+'</small>'+(ok?'':'<p class="a" style="margin-top:8px">'+(k==='loss'?'Falta informar os prejuízos.':k==='later'?'Falta informar quanto custou.':'Falta informar o preço médio.')+'</p>')+resumo+'</section>'}
+const lin=(L,n=3)=>L.slice(0,n).map(p=>'<div class="l"><span><b>'+esc((p.id||'').toUpperCase())+'</b> <small>'+cotas(p.shares)+(p.date?' · '+dmy(p.date):'')+'</small></span><span>'+(p.price==null?'<span class="a">Sem preço</span>':R(p.price))+'</span></div>').join('')+(L.length>n?'<small>e mais '+(L.length-n)+'</small>':'');
+function editar(){const S=D.setup, fim='31/12/'+(S.year-1);
+  if(abre==='loss') return '<section class="c"><h2>Prejuízos até '+fim+'</h2><p style="margin:8px 0">Se não tinha prejuízos acumulados, ou não declarou, digite zero nos três.</p>'+[['swing','Operações comuns'],['day','Day trade'],['fii','FII/Fiagro']].map(([k,n])=>campo('v_'+k,n,'',S.loss[k])).join('')+pe('loss','Salvar prejuízos')+'</section>';
+  const L=S[abre], tarde=abre==='later';
+  return '<section class="c"><h2>'+(tarde?'Valor de aquisição':'Posições em '+fim)+'</h2><p style="margin:8px 0 12px">'+(tarde?'Informe quanto custou cada ativo na data em que ele entrou na sua carteira.':'Use os valores que você declarou em Bens e Direitos na Declaração '+S.year+'.')+'</p><div class="f"><button type="button" class="pill" data-do="modo" data-k="" aria-pressed="'+!total+'">Preço médio</button><button type="button" class="pill" data-do="modo" data-k="1" aria-pressed="'+total+'">Valor total</button></div>'
+   +L.map((p,i)=>{const m=p.price==null?p.hint:p.price; return campo('p_'+i,(p.id||'').toUpperCase(),cotas(p.shares)+(p.date?' · '+dmy(p.date):'')+(p.broker_name?' · '+p.broker_name:''),m==null?null:total?cent(m*Math.abs(p.shares)):m,p.hint!=null&&p.price==null?'Sugerido pelo Grana IR. Confira antes de salvar.':'')}).join('')+pe(abre,'Salvar valores')+'</section>'}
+function desenhar(){
+  const S=D.setup; if(!S) abre=''; let h=D.b3_expired?avisos({b3_expired:true}):'';
+  if(D.recalculation==='in_progress') h+='<section class="c aviso"><h3>Recalculando os seus impostos</h3><p>O Grana IR está refazendo as contas com a sua configuração. Isso pode levar alguns minutos.</p><button type="button" class="b" style="margin-top:12px" data-do="reler">Atualizar</button></section>';
+  if(D.recalculation==='failed') h+='<section class="c aviso"><p>O último recálculo falhou no Grana IR. Se continuar assim, fale com suporte@grana.capital.</p></section>';
+  if(D.divergent) h+='<section class="c aviso"><h3>Checagem de carteira</h3><p>Há diferenças entre as suas operações e a posição informada pela B3.</p>'+(D.review_requested?'<p class="g" style="margin-top:8px">Revisão pedida. O Grana IR avisa quando estiver pronta.</p>':'<button type="button" class="b" style="margin-top:12px" data-do="revisao">Pedir revisão</button>')+(abre?'':'<p id="fR" class="r" role="alert"></p>')+'</section>';
+  if(abre) h+=editar();
+  else{
+    h+=D.locked?'<section class="c"><h2>Data inicial</h2><p style="margin-top:8px">Cálculo a partir de 01/01/'+esc(D.locked_year)+'. A data já foi confirmada e não muda mais.</p></section>':anosTela();
+    if(S){const l=cheio(S), p=falta(S.positions), t=falta(S.later), fim='Situação em 31/12/'+(S.year-1);
+      h+=secao('loss','Prejuízos acumulados',fim,l,l?[['Operações comuns',S.loss.swing],['Day trade',S.loss.day],['FII/Fiagro',S.loss.fii]].map(x=>'<div class="l"><span>'+x[0]+'</span><span>'+R(x[1])+'</span></div>').join(''):'');
+      if(S.positions.length) h+=secao('positions','Posições iniciais',fim,!p,lin(S.positions)); if(S.later.length) h+=secao('later','Valor de aquisição','Por data de aquisição',!t,lin(S.later));
+      if(!D.locked) h+='<section class="c"><h2>'+(l&&!p?'Tudo certo para confirmar?':'Falta preencher antes de confirmar')+'</h2><p style="margin:8px 0 12px">Ao confirmar, o Grana IR calcula a partir de '+S.year+'. O ano só pode ser definido uma vez.</p><button type="button" class="b p" data-do="confirmar"'+(l&&!p?'':' disabled')+'>Confirmar configuração</button>'+erroF+'</section>'}}
+  $('#corpo').innerHTML=h; notas(); GB.contexto({ano:S?S.year:null,confirmada:D.locked,recalculo:D.recalculation,divergente:D.divergent,falta:S?{prejuizos:!cheio(S),posicoes:falta(S.positions),aquisicoes:falta(S.later)}:null})}
+const medio=(p,v)=>v==null?null:total?cent(v/Math.abs(p.shares||1)):v;
+function notas(){if(abre!=='positions'&&abre!=='later') return; D.setup[abre].forEach((p,i)=>{const e=$('#p_'+i), n=$('[data-nota=p_'+i+']'), m=medio(p,val(e.value)); if(m!=null&&destoa(p,m)){n.className='a'; n.textContent='Este valor parece destoar do mercado. Confira se não trocou preço médio por valor total.'} else if(n.className==='a'){n.className=''; n.textContent=''}})}
+document.addEventListener('input',e=>{if(/^p_/.test(e.target.id)) notas()});
+Object.assign(DO,{
+  ano:b=>{ano=+b.dataset.k; GB.ir('',{ano},{trocar:true}); DO.reler()}, abrir:b=>{abre=b.dataset.k; total=false; desenhar(); scrollTo(0,0)},
+  modo:b=>{const v=D.setup[abre].map((p,i)=>medio(p,val($('#p_'+i).value))); total=!!b.dataset.k; desenhar(); D.setup[abre].forEach((p,i)=>{$('#p_'+i).value=v[i]==null?'':br(total?cent(v[i]*Math.abs(p.shares)):v[i])}); notas()},
+  salvar:async b=>{const S=D.setup, k=b.dataset.k; let nome, q={year:S.year};
+    if(k==='loss'){const l={}; for(const x of ['swing','day','fii']){l[x]=val($('#v_'+x).value); if(l[x]==null) return diz('Preencha os três valores, assim: 1.234,56. Sem prejuízo, digite 0.')} nome='save_loss'; q.loss=l}
+    else{const L=S[k], it=[]; for(let i=0;i<L.length;i++){const t=$('#p_'+i).value.trim(); if(!t) continue; const m=medio(L[i],val(t)); if(m==null) return diz('Confira o valor de '+L[i].id.toUpperCase()+'. Escreva assim: 1.234,56'); if(m!==L[i].price) it.push({id:L[i].id,broker:L[i].broker,date:L[i].date,price:m})}
+      if(!it.length) return diz('Nenhum valor mudou.'); nome=k==='later'?'save_later_positions':'save_positions'; q.items=it}
+    if(await age(b,nome,q,'Salvando…')){abre=''; DO.reler()}},
+  confirmar:async b=>{if(await age(b,'confirm_setup',{year:D.setup.year},'Confirmando…')) DO.reler()},
+  revisao:async b=>{b.disabled=true; let r; try{r=await GB.acao('request_review',{})}catch(x){r={error:{message:x.message}}} if(r&&r.error){b.disabled=false; const e=$('#fR'); if(e) e.textContent=r.error.message; return} DO.reler()}});
+iniciar();
+</script>

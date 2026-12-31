@@ -61,7 +61,7 @@ class Ctx:
 P.register(Ctx())
 api, back = P.IR.api, fake.back
 manifest = json.loads(Path(load.ROOT, "grana_app/app.json").read_text())
-ok("tudo o que o manifesto declara existe", set(manifest["services"] + manifest["actions"]) <= set(RPC))
+ok("tudo o que o manifesto declara existe", {x["name"] if isinstance(x, dict) else x for x in manifest["services"] + manifest["actions"]} <= set(RPC))
 ok("ferramentas iguais às do plugin.yaml", all(f"- {t}\n" in Path(load.ROOT, "plugin.yaml").read_text() for t in TOOLS))
 
 print("1) conta")
@@ -137,6 +137,54 @@ ok("resumo dos meses", len(TOOLS["ir_tax_month"]()["months"]) == 7)
 ok("um mês, com operações", len(TOOLS["ir_tax_month"](month=back(1))["operations"]["lines"]) == 3)
 ok("carteira sem os pontos do gráfico", "history" not in json.dumps(TOOLS["ir_portfolio"]()))
 ok("proventos e declaração", TOOLS["ir_dividends"]()["year"] == 900 and TOOLS["ir_tax_return"]()["credits"] == 1)
+
+print("etapa 1) B3 e configuração da carteira")
+CPF = "123.456.789-09"
+err = lambda r: r.get("error", {}).get("code")
+n = len(S.calls)
+ok("CPF torto nem sai", all(err(RPC["b3_check"]({"cpf": c})) == "cpf" for c in (None, "", "123", "11111111111", "12345678900")) and len(S.calls) == n)
+c = RPC["b3_check"]({"cpf": CPF})
+ok("pode seguir, e o site da B3 está no manifesto", c == {"eligible": True} and manifest["links"]["b3"].startswith("https://b3investidor.b2clogin.com/"))
+S.b3["eligible"] = False
+ok("autorização antiga: não segue pela web", RPC["b3_check"]({"cpf": CPF})["eligible"] is False)
+n = len(S.calls)
+ok("ainda não autorizou: nada é iniciado", RPC["b3_link"]({"cpf": CPF}) == {"authorized": False} and not [x for x in S.calls[n:] if "trigger" in x[1]])
+S.b3["status"] = "authorized"
+ok("autorizou: pede para importar, só com os números do CPF", RPC["b3_link"]({"cpf": CPF}) == {"ok": True} and S.calls[-1][2] == {"cpf": "12345678909"})
+S.onboarding["status"] = "completed"
+
+v = RPC["setup"]()
+ok("anos em ordem, sem ano escolhido", [y["year"] for y in v["years"]] == [2022, 2023] and "setup" not in v and v["locked"] is False)
+v = RPC["setup"]({"year": 2022})["setup"]
+ok("posições, sugestão e impacto do ano", v["positions"][0]["hint"] == 21.5 and v["later"][0]["date"] == "2024-03-09" and len(v["impacts"]) == 1)
+ok("prejuízo nunca informado não vira zero", v["loss"] == {"swing": None, "day": None, "fii": None})
+S.down.add("/bff/income-tax/portfolio-cutoff-history?year=2022")
+ok("sem ler os impactos: não diz que não há", RPC["setup"]({"year": 2022})["setup"]["impacts"] is None)
+S.down.clear()
+ok("confirmar incompleto: vale a explicação do Grana IR", "precisam estar preenchidos" in RPC["confirm_setup"]({"year": 2022})["error"]["message"])
+n = len(S.calls)
+ok("valor torto nem sai", all(err(r) for r in (RPC["save_loss"]({"year": 2022, "loss": {"swing": 1, "day": 0}}), RPC["save_loss"]({"year": 2022, "loss": {"swing": -1, "day": 0, "fii": 0}}),
+   RPC["save_positions"]({"year": 2022, "items": []}), RPC["save_positions"]({"year": 2022, "items": [{"id": "petr4", "price": 0}]}), RPC["save_loss"]({"year": "x", "loss": {"swing": 0, "day": 0, "fii": 0}}))) and len(S.calls) == n)
+ok("prejuízo zero é resposta", RPC["save_loss"]({"year": 2022, "loss": {"swing": 100.5, "day": 0, "fii": 0}}) == {"ok": True} and S.calls[-1][2] == {"reference_year": 2022, "loss": {"swing_trade_loss": 100.5, "day_trade_loss": 0, "reit_loss": 0}})
+ok("salva os preços", RPC["save_positions"]({"year": 2022, "items": [{"id": "petr4", "broker": "b1", "price": 20.0}, {"id": "xpml11", "broker": None, "price": 98.7}]}) == {"ok": True} and [p["price"] for p in S.opening] == [20.0, 98.7])
+ok("quantidade nunca vai", all(set(p) == {"equity_id", "broker_id", "price"} for p in S.calls[-1][2]["positions"]))
+ok("salva as de outra data", RPC["save_later_positions"]({"year": 2022, "items": [{"id": "vale3", "broker": "b1", "date": "2024-03-09", "price": 55}]}) == {"ok": True} and S.later[0]["price"] == 55)
+S.down.add("/api/engine/portfolio/selectable-year-initial-setup")
+n = len(S.calls)
+ok("confirmar sem resposta: não sabe e não repete", err(RPC["confirm_setup"]({"year": 2022})) == "unsure" and len(S.calls) == n + 1)
+S.down.clear()
+ok("confirma o ano", RPC["confirm_setup"]({"year": 2022}) == {"ok": True})
+v = RPC["setup"]({"year": 2023})
+ok("confirmado: vale o ano travado, recalculando", v["locked"] and v["setup"]["year"] == 2022 and v["recalculation"] == "in_progress")
+ok("revisão sem divergência é recusada", err(RPC["request_review"]()) == "refused")
+S.statuses["reconciliationStatus"] = "divergent"
+ok("pede revisão", RPC["request_review"]() == {"ok": True} and RPC["setup"]()["review_requested"] is True)
+ok("CPF não volta em nada", not any(x in json.dumps([RPC["setup"](), RPC["b3_check"]({"cpf": CPF})]) for x in ("11122233344", "12345678909")))
+_p = P.ir_api.grana_kit.post
+P.ir_api.grana_kit.post = lambda *a, **k: (202, {"code": "needs_confirmation"})
+ok("à espera do toque não parece feito nem incerto", err(RPC["request_review"]()) == "needs_confirmation")
+P.ir_api.grana_kit.post = _p
+ok("nenhuma ferramenta do bot grava na configuração", not [k for k in TOOLS if any(x in k for x in ("save", "confirm", "link", "review"))])
 
 print("6) acesso")
 ROUTER["down"] = True

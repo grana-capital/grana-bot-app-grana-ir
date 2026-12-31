@@ -5,9 +5,10 @@
  "about": "As telas do Grana IR aqui dentro: carteira e proventos, imposto de renda mês a mês e a situação da sua declaração. Você também pode perguntar na conversa, por exemplo “quanto de imposto eu tenho este mês?”.",
  "access": [
   "A sua conta do Grana IR. Você autoriza na tela do próprio Grana IR, e a sua senha não passa por aqui. Desconectar ou remover o app também cancela o acesso lá.",
-  "Sua carteira, seus proventos, o imposto calculado mês a mês e a situação da sua declaração."
+  "Sua carteira, seus proventos, o imposto calculado mês a mês e a situação da sua declaração.",
+  "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app."
  ],
- "limits": "Não gera cobrança, não paga DARF e não pede relatório da declaração: isso você faz no Grana IR. A única mudança que faz na sua conta é marcar ou desmarcar um DARF como já pago, quando você confirma na tela.",
+ "limits": "Não gera cobrança, não paga DARF e não pede relatório da declaração: isso você faz no Grana IR. O que muda a sua conta (vincular a B3, configurar a carteira, marcar um DARF como pago) só acontece quando você confirma na tela.",
  "pages": [
   {
    "file": "carteira.html",
@@ -38,6 +39,18 @@
     "group": "Grana IR",
     "icon": "declaracao"
    }
+  },
+  {
+   "file": "configurar.html",
+   "title": "Configurar carteira",
+   "name": "Configurar carteira",
+   "summary": "Ano de início, posições e prejuízos."
+  },
+  {
+   "file": "b3.html",
+   "title": "Vincular a B3",
+   "name": "Vincular a B3",
+   "summary": "Ligar ou renovar a permissão da B3."
   }
  ],
  "services": [
@@ -45,11 +58,22 @@
   "provisions_month",
   "taxes",
   "tax_events",
-  "tax_return"
+  "tax_return",
+  "setup"
  ],
  "actions": [
   "inform_payment",
-  "remove_informed_payment"
+  "remove_informed_payment",
+  {
+   "name": "b3_check",
+   "changes": false
+  },
+  "b3_link",
+  "save_loss",
+  "save_positions",
+  "save_later_positions",
+  "confirm_setup",
+  "request_review"
  ],
  "start": {
   "label": "Ver meu imposto",
@@ -58,5 +82,8 @@
  "account": {
   "title": "Conta do Grana IR",
   "button": "Conectar o Grana IR"
+ },
+ "links": {
+  "b3": "https://b3investidor.b2clogin.com/b3Investidor.onmicrosoft.com/oauth2/v2.0/authorize?p=B2C_1A_FINTECH&client_id=a1617ae5-8226-4897-996f-669e020fbb2c&nonce=defaultNonce&redirect_uri=https%3A%2F%2Fwww.investidor.b3.com.br&scope=openid&response_type=code&prompt=login"
  }
 }

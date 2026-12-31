@@ -31,6 +31,14 @@ RPC = {
     "provisions_month": lambda p: IR.dividends_month(p.get("month")),
     "tax_events": lambda p: IR.tax_events(p.get("month")),
     "inform_payment": lambda p: IR.inform_payment(p.get("month"), p.get("amount")),
+    "setup": lambda p: IR.setup(p.get("year")),
+    "b3_check": lambda p: IR.b3_check(p.get("cpf")),
+    "b3_link": lambda p: IR.b3_link(p.get("cpf")),
+    "save_loss": lambda p: IR.save_loss(p.get("year"), p.get("loss")),
+    "save_positions": lambda p: IR.save_prices(p.get("year"), p.get("items")),
+    "save_later_positions": lambda p: IR.save_prices(p.get("year"), p.get("items"), later=True),
+    "confirm_setup": lambda p: IR.confirm_setup(p.get("year")),
+    "request_review": lambda p: IR.request_review(),
     "remove_informed_payment": lambda p: IR.remove_informed_payment(p.get("month")),
 }
 

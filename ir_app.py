@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from zoneinfo import ZoneInfo
 
-from .ir_api import Api, IrError, Unreachable, month as valid_month
+from .ir_api import SETUP, Api, IrError, Unreachable, month as valid_month
 
 LIMIT = 20000            # monthly stock sales under which swing trade profit is exempt
 MIN_DARF = 10            # the smallest DARF the tax authority takes
@@ -209,6 +210,35 @@ def dividends_view(d: dict, now: str) -> dict:
             "updating": d.get("provisionsUpdateStatus") == "updating", "as_of": day(d.get("b3FutureProvisionsReferenceDate"))}
 
 
+LOSSES = {"swing": "swing_trade_loss", "day": "day_trade_loss", "fii": "reit_loss"}
+SUBSCRIPTION = re.compile(r"\w{4}(1|2|12)", re.I)      # the only papers whose price can be zero
+
+
+def valid_cpf(v) -> str:
+    d = re.sub(r"\D", "", v if isinstance(v, str) else "")
+    if len(d) == 11 and len(set(d)) > 1 and all(int(d[n]) == sum(int(x) * (n + 1 - i) for i, x in enumerate(d[:n])) * 10 % 11 % 10 for n in (9, 10)):
+        return d
+    raise IrError("cpf", "Confira o CPF.")
+
+
+def valid_year(v) -> int:
+    if re.fullmatch(r"20\d{2}", str(v)):
+        return int(v)
+    raise IrError("year", "Escolha o ano de início.")
+
+
+def money(v, message: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 1e9:
+        raise IrError("amount", message)
+    return cents(v)
+
+
+def setup_row(p: dict) -> dict:
+    price, hint, close = p.get("price"), p.get("calculated_average_price"), p.get("last_closing_price")
+    return {"id": p.get("equity_id"), "broker": p.get("broker_id"), "broker_name": p.get("broker_name") or "", "shares": p.get("shares"),
+            "price": price, "hint": hint, "close": close, "date": day(p.get("date"))}
+
+
 class Ir:
     def __init__(self, api: Api):
         self.api = api
@@ -282,7 +312,76 @@ class Ir:
                     "setup": d.get("portfolioConfiguration") is False or need.get("configuration") is False,
                     "review": need.get("reconciliation") is False}}
 
-    # -- the only two writes, and only from the page, after the person confirms ---------------------------------
+    # -- brokerage link, by the same path as Grana IR on the web -----------------------------------------------
+    def b3_check(self, cpf) -> dict:
+        """Can this CPF go on here? A link older than the account only goes on in the Grana IR app."""
+        got = obj(self.api.call("POST", "/api/engine/onboarding-web-eligibility-check", {"cpf": valid_cpf(cpf)}))
+        if not isinstance(got.get("eligible"), bool):
+            raise Unreachable()
+        return {"eligible": got["eligible"]}
+
+    def b3_link(self, cpf) -> dict:
+        """After the person authorizes on B3's own site: checks there, and only then asks to start the import."""
+        cpf = valid_cpf(cpf)
+        got = obj(self.api.call("POST", "/api/engine/b3/authorization-check", {"cpf": cpf}))
+        if got.get("status") == "unauthorized":
+            return {"authorized": False}
+        if got.get("status") != "authorized":
+            raise Unreachable()
+        return self._write("POST", "/bff/trigger-web-onboarding", {"cpf": cpf})
+
+    # -- portfolio setup ---------------------------------------------------------------------------------------
+    def setup(self, year=None) -> dict:
+        got = self.api.many(years=SETUP, onboarding="/onboarding/status", statuses="/api/engine/statuses")
+        out = {"connected": True, **self._ready(got)}
+        for k in ("statuses", "years"):
+            if "error" in got[k]:
+                return {**out, "error": got[k]["error"]}
+        st = obj(got["statuses"]["data"])
+        years = sorted(({"year": y["reference_year"], "tag": y.get("tag")} for y in rows(got["years"]["data"]) if isinstance(y.get("reference_year"), int)),
+                       key=lambda y: y["year"])
+        locked = st.get("initialSetupLocked") is True
+        out.update(years=years, locked=locked, locked_year=st.get("initialSetupYear"), recalculation=st.get("setupRecalculationStatus"),
+                   divergent=st.get("reconciliationStatus") == "divergent", review_requested=st.get("reconciliationReviewRequested") is True)
+        year = st.get("initialSetupYear") if locked else year
+        if year is None:
+            return out
+        q = f"?year={valid_year(year)}"
+        got = self.api.many(positions=f"{SETUP}/positions-snapshot{q}", loss=f"{SETUP}/loss{q}", later=f"{SETUP}/intermediate-positions{q}",
+                            history=f"/bff/income-tax/portfolio-cutoff-history{q}")
+        for k in ("positions", "loss", "later"):
+            if "error" in got[k]:
+                return {**out, "error": got[k]["error"]}
+        loss = obj(got["loss"]["data"])
+        out["setup"] = {"year": int(year), "positions": [setup_row(p) for p in rows(got["positions"]["data"])],
+                        "later": [setup_row(p) for p in rows(got["later"]["data"])], "loss": {k: loss.get(v) for k, v in LOSSES.items()},
+                        "impacts": None if "error" in got["history"] else
+                        [str(t) for t in obj(got["history"]["data"]).get("impacts") or []]}      # None: could not check
+        return out
+
+    def save_loss(self, year, loss) -> dict:
+        loss = obj(loss)
+        return self._write("POST", f"{SETUP}/loss", {"reference_year": valid_year(year), "loss": {v: money(loss.get(k), "Confira os prejuízos.") for k, v in LOSSES.items()}})
+
+    def save_prices(self, year, items, later=False) -> dict:
+        """Average price per share. Grana IR owns the quantities: only the price goes."""
+        out = []
+        for p in rows(items):
+            one = {"equity_id": str(p.get("id") or ""), "broker_id": p.get("broker"), "price": money(p.get("price"), "Confira os preços.")}
+            if one["price"] == 0 and not SUBSCRIPTION.fullmatch(one["equity_id"]):
+                raise IrError("amount", "O preço não pode ser zero, a não ser em direito de subscrição.")
+            out.append({**one, "date": str(p.get("date") or "")[:10]} if later else one)
+        if not out:
+            raise IrError("empty", "Preencha pelo menos um preço.")
+        return self._write("POST", f"{SETUP}/{'intermediate-positions' if later else 'positions-snapshot'}", {"reference_year": valid_year(year), "positions": out})
+
+    def confirm_setup(self, year) -> dict:
+        return self._write("POST", SETUP, {"portfolio_start_year": valid_year(year)})
+
+    def request_review(self) -> dict:
+        return self._write("POST", "/api/engine/portfolio/reconciliation/request-review")
+
+    # -- the payment of a month: only from the page, after the person confirms ---------------------------------
     def _write(self, *call) -> dict:
         try:
             self.api.call(*call)

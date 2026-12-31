@@ -12,12 +12,20 @@ import grana_kit
 
 APP_ID = "grana-ir"
 MONTH = r"20\d{2}-(?:0[1-9]|1[0-2])"
+YEAR = r"20\d{2}"
+SETUP = "/api/engine/portfolio/selectable-year-initial-setup"
 READ = [("GET", r"/onboarding/status"), ("GET", r"/api/engine/statuses"), ("GET", r"/v2/portfolio"),
         ("GET", r"/api/engine/portfolio/positions/current"), ("GET", r"/api/engine/portfolio/provisions/summary"),
         ("GET", rf"/api/engine/portfolio/provisions/received/{MONTH}"), ("GET", r"/bff/income-tax/monthly"),
         ("GET", rf"/bff/income-tax/events/{MONTH}"), ("GET", r"/tax-return"), ("GET", r"/tax-returns"),
-        ("POST", r"/invoice/list")]      # a POST that only reads
-WRITE = [("POST", r"/income-tax/charge/informed-payment"), ("DELETE", rf"/income-tax/charge/informed-payment/{MONTH}")]
+        ("POST", r"/invoice/list"),      # a POST that only reads, like the two B3 checks below
+        ("POST", r"/api/engine/onboarding-web-eligibility-check"), ("POST", r"/api/engine/b3/authorization-check"),
+        ("GET", SETUP), ("GET", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)\?year={YEAR}"),
+        ("GET", rf"/bff/income-tax/portfolio-cutoff-history\?year={YEAR}")]
+# Grana Bot holds every one of these until the person confirms on its own screen
+WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)"),
+         ("POST", r"/bff/trigger-web-onboarding"), ("POST", r"/api/engine/portfolio/reconciliation/request-review"),
+         ("POST", r"/income-tax/charge/informed-payment"), ("DELETE", rf"/income-tax/charge/informed-payment/{MONTH}")]
 
 
 class IrError(Exception):
@@ -72,6 +80,8 @@ class Api:
         st, r = self._ask({"metodo": method, "rota": route, **({} if body is None else {"corpo": body})})
         if r.get("code") == "not_connected":
             raise NotConnected()
+        if r.get("code") == "needs_confirmation":
+            raise IrError("needs_confirmation", "Falta você confirmar na tela.")
         if st != 200 or not isinstance(r.get("http"), int):
             raise Unreachable()
         st, j = r["http"], r.get("dados")
@@ -80,7 +90,7 @@ class Api:
         if st == 429 or st >= 500:
             raise Unreachable()
         if st >= 300:
-            said = j.get("message") if isinstance(j, dict) else None      # the API explains its refusals to the person
+            said = (j.get("message") or j.get("error")) if isinstance(j, dict) else None      # the API explains its refusals to the person
             raise IrError("refused", said[:300] if isinstance(said, str) and said and method != "GET" else "O Grana IR não aceitou esse pedido.")
         return j
 

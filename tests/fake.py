@@ -52,6 +52,12 @@ class State:
             f"{back(1)}-21": [event("VALE3", 1200.0, exempt=True)]}},
             back(0): {"result": {}, "events": {f"{back(0)}-02": [event("ITUB4", 500.0), event("BOVA11", 60.0, assetType="etf")]}}}
         self.onboarding = {"status": "completed", "processes": [], "documentNumber": "11122233344"}
+        self.b3 = {"eligible": True, "status": "unauthorized"}
+        self.years = [{"reference_year": 2023, "tag": "reconciled"}, {"reference_year": 2022, "tag": "divergent"}]
+        self.loss, self.locked = {}, False
+        self.opening = [{"equity_id": "petr4", "broker_id": "b1", "broker_name": "Corretora A", "shares": 100, "price": None, "calculated_average_price": 21.5, "last_closing_price": 30.0},
+                        {"equity_id": "xpml11", "broker_id": None, "shares": 10, "price": None}]
+        self.later = [{"equity_id": "vale3", "broker_id": "b1", "date": "2024-03-09", "shares": 5, "price": None, "last_closing_price": 60.0}]
         self.statuses = {"b3iAuthorized": True, "b3LoadDelayed": False, "portfolioConfiguration": {"isIncomplete": False}}
 
     def metrics(self):
@@ -145,6 +151,39 @@ def serve(state: State):
                 return self._answer(200, s.events.get(m[1], {"result": None, "events": {}}))
             if re.fullmatch(r"/api/engine/portfolio/provisions/received/.{7}", self.path):
                 return self._answer(200, s.dividends()["futureProvisions"][:1])
+            base, _, query = self.path.partition("?")
+            setup = "/api/engine/portfolio/selectable-year-initial-setup"
+            if call == ("POST", "/api/engine/onboarding-web-eligibility-check"):
+                return self._answer(200, {"eligible": s.b3["eligible"]})
+            if call == ("POST", "/api/engine/b3/authorization-check"):
+                return self._answer(200, {"status": s.b3["status"]})
+            if call == ("POST", "/bff/trigger-web-onboarding"):
+                s.onboarding["status"] = "loading"
+                return self._answer(200, {"triggered": True})
+            if call == ("POST", "/api/engine/portfolio/reconciliation/request-review"):
+                if s.statuses.get("reconciliationStatus") != "divergent":
+                    return self._answer(422, {"message": "reconciliation is not divergent"})
+                s.statuses["reconciliationReviewRequested"] = True
+                return self._answer(200, {})
+            if self.command == "GET" and base == "/bff/income-tax/portfolio-cutoff-history":
+                return self._answer(200, {"impacts": ["Impostos apurados serão recalculados."] if query == "year=2022" else []})
+            if base.startswith(setup):
+                part, lists = base[len(setup):], {"/positions-snapshot": s.opening, "/intermediate-positions": s.later}
+                if self.command == "GET":
+                    return self._answer(200, s.years if not part else s.loss if part == "/loss" else lists[part])
+                if part == "/loss":
+                    s.loss = body["loss"]
+                    return self._answer(200, s.loss)
+                if part in lists:
+                    for new in body["positions"]:
+                        for old in lists[part]:
+                            if all(old.get(k) == new.get(k) for k in ("equity_id", "broker_id", *(["date"] if "date" in new else []))):
+                                old["price"] = new["price"]
+                    return self._answer(200, lists[part])
+                if not s.loss or any(p["price"] is None for p in s.opening):
+                    return self._answer(422, {"error": "Todos os preços médios e prejuízos acumulados precisam estar preenchidos para confirmar."})
+                s.statuses.update(initialSetupLocked=True, initialSetupYear=body["portfolio_start_year"], setupRecalculationStatus="in_progress")
+                return self._answer(200, {"locked": True})
             year = lambda y, st, kinds: {"reportSubmissionYear": y, "title": f"Declaração {y}", "subtitle": f"Ano-base {y - 1}", "status": st,
                                          "availableTypes": kinds, "reconciliation": True}
             got = {"/bff/income-tax/monthly": lambda: {"portfolioIncomplete": False, "lastIntegration": NOW.isoformat(), "monthlyIncomeTax": s.months},
