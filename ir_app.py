@@ -20,6 +20,14 @@ METRICS = ("performance", "volatility", "drawdown")
 TYPES = {"acao": "Ação", "fii": "FII", "bdr": "BDR", "etf": "ETF", "opcao": "Opção"}
 ADDRESS = {"zip": "zipCode", "street": "street", "number": "number", "extra": "complement", "district": "district", "city": "city", "state": "state"}
 BR = ZoneInfo("America/Sao_Paulo")
+STOPS = {None: {"title": "Falta vincular a B3", "text": "A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.",
+                "button": "Vincular a B3", "go": "b3", "icon": "link"},
+         "loading": {"title": "Sincronizando…", "text": "O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.", "icon": "atualizar"},
+         "failed": {"title": "A B3 não respondeu ao Grana IR", "text": "Tente de novo mais tarde em web.grana.capital.", "icon": "erro"}}
+NOTICES = {"b3_expired": {"tone": "warning", "text": "A permissão da B3 venceu e os números podem estar velhos.", "button": "Renovar a permissão", "go": "b3"},
+           "setup_incomplete": {"tone": "warning", "title": "Configuração de Carteira", "text": "Ainda falta um passo para você ter a sua Carteira totalmente configurada.",
+                                "button": "Continuar configuração", "go": "configurar"},
+           "b3_late": {"tone": "info", "text": "Instabilidade na B3: dados serão atualizados assim que normalizar."}}
 
 
 def cents(v: float) -> float:
@@ -252,12 +260,16 @@ class Ir:
     def __init__(self, api: Api):
         self.api = api
 
-    def _ready(self, data: dict) -> dict:
-        """What every page needs to know first: is the brokerage data of this person already in Grana IR?"""
+    def _ready(self, data: dict, needs_setup: bool = True) -> dict:
+        """What every page needs to know first: is the brokerage data of this person already in Grana IR?
+        stop: there is nothing to show yet. notice: one at a time, the most serious first."""
         on, st = obj(obj(data.get("onboarding")).get("data")), obj(obj(data.get("statuses")).get("data"))
         setup = obj(st.get("portfolioConfiguration"))      # the answer also has the CPF: it stops here
-        return {"b3": on.get("status") if "data" in obj(data.get("onboarding")) else "unknown", "b3_expired": st.get("b3iAuthorized") is False,
-                "b3_late": st.get("b3LoadDelayed") is True, "setup_incomplete": setup.get("isIncomplete") is True}
+        out = {"b3": on.get("status") if "data" in obj(data.get("onboarding")) else "unknown", "b3_expired": st.get("b3iAuthorized") is False,
+               "b3_late": st.get("b3LoadDelayed") is True, "setup_incomplete": needs_setup and setup.get("isIncomplete") is True}
+        stop = STOPS.get(out["b3"])
+        notice = next((v for k, v in NOTICES.items() if out[k]), None)
+        return {**out, **({"stop": stop} if stop else {}), **({"notice": notice} if notice else {})}
 
     def taxes(self) -> dict:
         got = self.api.many(monthly="/bff/income-tax/monthly", onboarding="/onboarding/status", statuses="/api/engine/statuses")
@@ -274,7 +286,8 @@ class Ir:
             except IrError:
                 pass         # those months say "could not check", never "to pay"
         now = this_month()
-        return {**out, "updated": day(d.get("lastIntegration")), "setup_incomplete": bool(d.get("portfolioIncomplete")) and out["setup_incomplete"],
+        out = {"connected": True, **self._ready(got, bool(d.get("portfolioIncomplete")))}
+        return {**out, "updated": day(d.get("lastIntegration")),
                 "months": [month_view(k[:7], months[k], invoices, now) for k in sorted(months)]}
 
     def tax_events(self, month: str) -> dict:
