@@ -123,6 +123,11 @@
   "button": "Conectar o Grana IR"
  },
  "links": {
-  "b3": "https://b3investidor.b2clogin.com/b3Investidor.onmicrosoft.com/oauth2/v2.0/authorize?p=B2C_1A_FINTECH&client_id=a1617ae5-8226-4897-996f-669e020fbb2c&nonce=defaultNonce&redirect_uri=https%3A%2F%2Fwww.investidor.b3.com.br&scope=openid&response_type=code&prompt=login"
+  "b3": "https://b3investidor.b2clogin.com/b3Investidor.onmicrosoft.com/oauth2/v2.0/authorize?p=B2C_1A_FINTECH&client_id=a1617ae5-8226-4897-996f-669e020fbb2c&nonce=defaultNonce&redirect_uri=https%3A%2F%2Fwww.investidor.b3.com.br&scope=openid&response_type=code&prompt=login",
+  "declaracao_2024": "https://web.grana.capital/declaracao/preenchimento-automatico/2024",
+  "declaracao_2025": "https://web.grana.capital/declaracao/preenchimento-automatico/2025",
+  "declaracao_2026": "https://web.grana.capital/declaracao/preenchimento-automatico/2026",
+  "termos": "https://grana.capital/termos-de-uso",
+  "privacidade": "https://grana.capital/politica-de-privacidade"
  }
 }

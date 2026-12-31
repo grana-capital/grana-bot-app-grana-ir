@@ -113,7 +113,7 @@ function desenhar(){const p=D.plan, o=D.offers, b=D.billing, dentro=D.source==='
     +'<p class="ir-leg">Para salvar um cartão novo, use '+SITE+'. O número do cartão nunca passa por aqui.</p>');
   h+=card('<h2>Contador</h2>'+(D.offices===null?'<p>Não consegui ver com quem você compartilha agora.</p>':D.offices.length?D.offices.map(x=>'<div class="ir-pilha" data-caixa>'+topo2(x.name,tag('Só leitura'))+'<p>Vê a sua carteira, o IR mensal e a declaração'+(x.since?' desde '+dmy(x.since):'')+'. Não pode mudar nada.</p>'+erroP+acoes(btn('Parar de compartilhar','escritorio','secondary','data-k="unlink" data-c="'+esc(x.code)+'"'))+'</div>').join('')
     :'<p>Deixe o seu contador ver a carteira, o IR mensal e a declaração, sem poder mudar nada. Peça a ele o código do escritório.</p><div class="ds-campo"'+W()+'><label for="cod">Código do escritório</label><div class="ds-campo-caixa"><input type="text" id="cod" autocomplete="off" autocapitalize="characters" maxlength="12"></div></div>'+erroP+acoes(btn('Compartilhar','escritorio','primary','data-k="link"'))));
-  h+=card('<h2>Perfil</h2>'+fatos([['Nome',esc(D.name)],['E-mail',esc(D.email)]])+'<p class="ir-leg">Para mudar nome, e-mail ou senha, use '+SITE+'.</p>');
+  h+=card('<h2>Perfil</h2>'+fatos([['Nome',esc(D.name)],['E-mail',esc(D.email)]])+'<p class="ir-leg">Para mudar nome, e-mail ou senha, use '+SITE+'.</p>'+acoes(btn('Termos de uso','abrir','text','data-k="termos"'),btn('Política de privacidade','abrir','text','data-k="privacidade"')));
   $('#corpo').innerHTML=h; GB.contexto({plano:p.name,ativo_ate:ultimo(p.until),renovacao_automatica:D.auto_renew,cobranca_preenchida:!!(b&&b.ready),cartoes:D.cards.length,contador:!!(D.offices&&D.offices.length)})}
 const topo2=(a,b)=>'<div class="ir-topo"><h3>'+esc(a)+'</h3>'+(b||'')+'</div>';
 const F=$('#folha'), abre=(t,p,meio,...b)=>{F.innerHTML='<div class="ds-folha-fundo"'+W()+'><div class="ds-folha" data-camada><i></i><header><div><h2 id="fT">'+t+'</h2><p>'+p+'</p></div></header>'+(meio?'<div class="ds-folha-meio">'+meio+'</div>':'')+'<footer>'+b.join('')+'</footer></div></div>'; if(!F.open) F.showModal()};
@@ -128,7 +128,7 @@ function codigo(r){const qr=/^[A-Za-z0-9+/=]{20,}$/.test(r&&r.qr||'');
   abre('Pague via Pix','Pague no aplicativo do seu banco. O plano muda aqui quando o Grana IR confirmar.',(r.value==null?'':din(r.value))+(qr?'<img class="ir-qr" alt="QR code do Pix" src="data:image/png;base64,'+r.qr+'">':'')+'<div class="ds-campo"'+W()+'><label for="fC">Pix copia e cola</label><div class="ds-campo-caixa"><input type="text" id="fC" readonly value="'+esc(r.code)+'"></div></div>',fim,btn('Copiar código','copiar','primary'))}
 const parcelas=()=>{const e=$('#fPcaixa'), i=F.querySelector('[name=forma]:checked'); if(e) e.hidden=!i||i.value!=='credit-card'};
 F.addEventListener('change',parcelas);
-Object.assign(DO,{fechar:()=>F.close(),ciclo:b=>{ciclo=b.dataset.k; desenhar()},
+Object.assign(DO,{fechar:()=>F.close(),abrir:b=>GB.abrir(b.dataset.k),ciclo:b=>{ciclo=b.dataset.k; desenhar()},
   renova:b=>direto(b,'auto_renew',{on:!!b.dataset.k}), cartao:b=>direto(b,'card',{action:b.dataset.k,id:b.dataset.id}),
   escritorio:b=>direto(b,'office',{action:b.dataset.k,code:b.dataset.c||$('#cod').value}),
   comprar:b=>{const k=b.dataset.k, p=(D.offers[k]||[]).find(x=>x.id===b.dataset.id); if(!p) return; oferta=[k,p];
