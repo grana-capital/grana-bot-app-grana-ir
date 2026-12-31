@@ -66,7 +66,7 @@ const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
 const iniciar=()=>{GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
 /* shared:end */
 const FONTE='portfolio', NOME={performance:'Rentabilidade',volatility:'Volatilidade',drawdown:'Queda Máxima',dividends:'Proventos'};
-const PER={last30Days:'1 mês',last12Months:'12 Meses',last24Months:'24 Meses',yearToDate:String(new Date().getFullYear()),max:'Máx'};
+const PER={last30Days:'1 Mês',last12Months:'12 Meses',last24Months:'24 Meses',yearToDate:String(new Date().getFullYear()),max:'Máx'};
 const TXT={performance:['Sua rentabilidade','Rentabilidade Histórica','Retorno percentual da sua carteira no período. Considera ativos de renda variável e derivativos, menos contratos futuros, e inclui day trade e proventos.','melhor sua performance'],
   volatility:['Sua volatilidade','Volatilidade Histórica','O quanto a sua carteira oscilou no período, em base anual. Quanto maior, maior o risco de ganhar ou perder dinheiro.','maior o risco'],
   drawdown:['Sua queda máxima','Queda relativa ao topo','O quanto sua carteira perdeu de valor considerando o pior momento do período.','maior a queda']};
@@ -112,7 +112,7 @@ function proventos(tudo){
 document.addEventListener('toggle',async e=>{const t=e.target; if(!t.matches||!t.matches('details[data-m]')||!t.open||RECEB[t.dataset.m]) return; const c=t.lastElementChild; c.innerHTML='<p>Carregando…</p>';
   const r=await GB.servico('provisions_month',{month:t.dataset.m}).catch(()=>null); if(!r||r.error){c.innerHTML='<p>Não consegui ler este mês agora. Feche e abra de novo.</p>'; return} RECEB[t.dataset.m]=r.items; c.innerHTML=r.items.length?r.items.map(prov).join(''):'<p>Sem detalhes para este mês.</p>'},true);
 const COL=[['ticker','Ticker'],['company','Empresa'],['type','Tipo'],['shares','Quantidade',1],['average','Preço Médio',1],['close','Fechamento',1],['profit','Lucro Bruto',1],['value','Valor',1]];
-const luc=p=>p.profit==null?'<span class="a">Em revisão</span>':'<span class="'+(p.profit<0?'r':'g')+'">'+(p.profit<0?'▼ ':'▲ ')+R(p.profit)+'</span>', pm=p=>p.average==null?'<span class="a">Em revisão</span>':R(p.average);
+const luc=p=>p.profit==null?'<span class="a">Em revisão</span>':!p.profit?R(0):'<span class="'+(p.profit<0?'r':'g')+'">'+(p.profit<0?'▼ ':'▲ ')+R(p.profit)+'</span>', pm=p=>p.average==null?'<span class="a">Em revisão</span>':R(p.average), fech=p=>p.close?R(p.close):'Sem cotação';
 const doTipo=()=>D.positions.filter(p=>!tipos.length||tipos.includes(p.type));
 function ativos(){
   if(!D.positions) return bloco('Ativos da carteira atual','Algo deu errado ao carregar as posições da sua Carteira.',REDO);
@@ -128,8 +128,8 @@ function roscas(){if(!$('#gTipo')) return; const v=doTipo(), soma=k=>{const o={}
 function lista(){if(!$('#lista')) return; const b=busca.trim().toLowerCase(), [k,s]=ord, v=doTipo().filter(p=>!b||(p.ticker+' '+p.company).toLowerCase().includes(b)).sort((x,y)=>{const a=x[k], c=y[k]; return a==null?1:c==null?-1:(typeof a==='string'?a.localeCompare(c):a-c)*s}), q=p=>GB.num(p.shares,p.shares%1?4:0);
   $('#lista').innerHTML=!v.length?'<p style="margin-top:16px">Nenhuma posição encontrada. Tente outro ticker ou nome de empresa.</p>'
    :'<div class="larga"><table><thead><tr>'+COL.map(([c,n,d])=>'<th'+(d?' class="n"':'')+' aria-sort="'+(c===k?s>0?'ascending':'descending':'none')+'"><button type="button" data-do="ord" data-k="'+c+'">'+n+(c===k?s>0?' ↑':' ↓':'')+'</button></th>').join('')+'</tr></thead><tbody>'
-     +v.map(p=>'<tr><td><b>'+esc(p.ticker)+'</b></td><td>'+esc(p.company)+'</td><td>'+esc(p.type)+'</td><td class="n">'+q(p)+'</td><td class="n">'+pm(p)+'</td><td class="n">'+R(p.close)+'</td><td class="n">'+luc(p)+'</td><td class="n">'+R(p.value)+'</td></tr>').join('')+'</tbody></table></div><div class="fina">'
-     +v.map(p=>'<details class="it"><summary><span><b>'+esc(p.ticker)+'</b><br><small>'+esc(p.company)+'</small></span><b>'+R(p.value)+'</b></summary>'+[['Quantidade',q(p)],['Preço de fechamento',R(p.close)],['Preço médio',pm(p)],['Lucro não realizado bruto',luc(p)]].map(x=>'<div class="l"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+'</details>').join('')+'</div>'}
+     +v.map(p=>'<tr><td><b>'+esc(p.ticker)+'</b></td><td>'+esc(p.company||'—')+'</td><td>'+esc(p.type)+'</td><td class="n">'+q(p)+'</td><td class="n">'+pm(p)+'</td><td class="n">'+fech(p)+'</td><td class="n">'+luc(p)+'</td><td class="n">'+R(p.value)+'</td></tr>').join('')+'</tbody></table></div><div class="fina">'
+     +v.map(p=>'<details class="it"><summary><span><b>'+esc(p.ticker)+'</b><br><small>'+esc(p.company)+'</small></span><b>'+R(p.value)+'</b></summary>'+[['Quantidade',q(p)],['Preço de fechamento',fech(p)],['Preço médio',pm(p)],['Lucro não realizado bruto',luc(p)]].map(x=>'<div class="l"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+'</details>').join('')+'</div>'}
 document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value; lista()}});
 function desenhar(){
   const tem=D.periods&&Object.keys(D.periods).length, so=!tem&&met!=='dividends'; let h=avisos(D);

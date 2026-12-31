@@ -28,7 +28,7 @@ body.gb{background:#273040;color:var(--ink);font-family:"Open Sans",var(--font-s
 .ir dialog>*+*{margin-top:12px}
 .ir #lista{margin-top:16px}.ir .big+.l{margin-top:8px}
 /* shared:end */
-.ir .lay{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px}
+.ir .lay{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px}
 .ir .mes{display:flex;gap:8px;align-items:center}.ir .dois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 16px;align-items:start}
 .ir .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex;margin:12px 0 6px}.ir .bar i{display:block;height:100%}
 .ir .op{padding:12px 0;border-top:1px solid var(--line)}.ir .op summary{min-height:44px}
@@ -124,8 +124,8 @@ async function operacoes(){
 const SEL={taxable:['Tributável','a'],exempt:['Isenta','g'],loss:['Prejuízo a compensar','i']};
 function pintar(){const o=CACHE[mes], m=M(), e=$('#ops'); contexto();
   const t='<h2>'+(m.current?'Resultado parcial do mês':'Resultado do mês')+'</h2>'; if(o.blocked){e.innerHTML=t+'<p style="margin-top:8px">O seu plano no Grana IR não mostra as operações deste mês.</p>'; return}
-  const q=(n,x)=>'<div><p>'+n+'</p><div class="big">'+R(x.total)+'</div>'+linhas([['Swing Trade',R(x.swing)],['Day Trade',R(x.day)],['FII/Fiagro',R(x.fii)]])+'</div>';
-  e.innerHTML=t+'<div class="dois" style="margin:12px 0 16px">'+q('Resultado tributável',o.taxable)+q('Resultado isento',o.exempt)+'</div><h3>Operações</h3><div class="row" style="margin:8px 0">'
+  const q=(n,x,so)=>'<div><p>'+n+'</p><div class="big">'+R(x.total)+'</div>'+(so?'<small>Só vendas de ações em Swing Trade podem ser isentas.</small>':linhas([['Swing Trade',R(x.swing)],['Day Trade',R(x.day)],['FII/Fiagro',R(x.fii)]]))+'</div>';
+  e.innerHTML=t+'<div class="dois" style="margin:12px 0 16px">'+q('Resultado tributável',o.taxable)+q('Resultado isento',o.exempt,1)+'</div><h3>Operações</h3><div class="row" style="margin:8px 0">'
     +[['all','Todas'],['taxable','Tributáveis'],['exempt','Isentas'],['loss','Prejuízos']].map(([k,n])=>'<button type="button" class="pill" data-do="filtro" data-k="'+k+'" aria-pressed="'+(filtro===k)+'">'+n+'</button>').join('')
     +'</div><input type="search" id="busca" placeholder="Buscar ativo" aria-label="Buscar ativo" value="'+esc(busca)+'"><div id="lista"></div>'; lista()}
 function lista(){const o=CACHE[mes], b=busca.trim().toUpperCase(), v=o.lines.filter(l=>(filtro==='all'||l.situation===filtro)&&(!b||l.symbol.toUpperCase().includes(b)));
