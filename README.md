@@ -8,8 +8,8 @@ This repository is a Hermes plugin. Grana Bot clones it to `plugins/app-grana-ir
 ## Layout
 - `plugin.yaml`, `__init__.py`, `skills/` and the code: the plugin. `version` lives only in `plugin.yaml`.
   - `ir_api.py`: the list of allowed calls, made through Grana Bot. `ir_app.py`: what the pages and the bot read.
-- `grana_app/`: what is specific to Grana Bot. `app.json` (manifest), icons and `pages/`. The three pages repeat one `shared`
-  block of style and script: change it in all of them.
+- `grana_app/`: what is specific to Grana Bot. `app.json` (manifest), icons and `pages/`. The pages use the
+  Grana Bot design system (`gb:ds` on the first line lists the pieces) and repeat one `shared` block of style and script: change it in all of them.
 - `tests/`
 
 Structure and code are in English; everything the person reads, and the skills, are in Portuguese.
