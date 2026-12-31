@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import sys
 import tempfile
 import urllib.error
@@ -125,7 +126,7 @@ S.down.add("/income-tax/charge/informed-payment")
 n = len(S.calls)
 ok("sem resposta: diz que não sabe e não repete", RPC["inform_payment"]({"month": back(1)})["error"]["code"] == "unsure" and len(S.calls) == n + 1)
 S.down.clear()
-for route in (("POST", "/tax-return/report"), ("POST", "/tax-return/report/charge"), ("GET", "/darf-receipt/request/1"), ("POST", "/payment-info/add-credit-card"),
+for route in (("POST", "/tax-return/pre-filled"), ("DELETE", "/tax-return/pre-filled"), ("GET", "/darf-receipt/request/1"), ("POST", "/payment-info/add-credit-card"),
               ("POST", "/subscriptions/subscribe"), ("DELETE", "/notifications")):
     n = len(S.calls)
     try:
@@ -178,6 +179,29 @@ i = a["items"][0]["id"]
 ok("ler e apagar um", RPC["notice"]({"action": "read", "id": i}) == {"ok": True} and RPC["notices"]()["unread"] == 2 and RPC["notice"]({"action": "delete", "id": i}) == {"ok": True} and len(S.notes) == 24)
 ok("id torto não sai", RPC["notice"]({"action": "delete", "id": "../x"})["error"]["code"] == "notice" and len(S.notes) == 24)
 ok("ler todos", RPC["notice"]({"action": "read_all"}) == {"ok": True} and RPC["notices"]({"status": "unread"})["items"] == [])
+
+print("4d) relatório da declaração e crédito")
+Y, err0 = fake.NOW.year, lambda r: r.get("error", {}).get("code")
+sent = lambda: [c for c in S.calls if c[0] == "POST" and c[1].startswith("/tax-return/")]
+ok("com pendência: explica e não pede", err0(RPC["request_report"]({"year": Y})) == "pending" and not sent())
+S.reconciled, S.credits = True, 0
+ok("sem crédito: explica e não pede", err0(RPC["request_report"]({"year": Y})) == "credit" and not sent())
+ok("ano fora da lista ou torto não sai", [err0(RPC["request_report"]({"year": y})) for y in (Y - 9, "x")][0] == "year" and not sent())
+ok("ano já liberado não precisa de crédito", RPC["request_report"]({"year": Y - 1}) == {"ok": True} and sent()[-1][2] == {"reportSubmissionYear": Y - 1})
+S.credits = 1
+ok("com crédito, pede uma vez", RPC["request_report"]({"year": Y}) == {"ok": True} and len(sent()) == 2 and S.credits == 0)
+r = RPC["tax_return"]()
+ok("a lista diz o que já foi pedido", r["current"]["asked"] and r["current"]["free"] and r["previous"][0]["asked"])
+ok("senha só quando a página pede", RPC["report_password"]() == {"password": "aB3xYz"} and "aB3xYz" not in json.dumps(TOOLS["ir_tax_return"]()))
+n = len(sent())
+ok("plano que não vende avulso", err0(RPC["buy_credit"]({"method": "pix"})) == "not_for_sale" and len(sent()) == n)
+S.buyable = True
+o = RPC["credit_options"]()
+ok("preço e cartões, sem dado pessoal", (o["price"], o["open"], o["cards"][0]["last"]) == (99.9, None, "4242") and not re.search("exemplo.com|Ana Teste|20000", json.dumps(o)), o)
+ok("cartão de outra pessoa e boleto não saem", [err0(RPC["buy_credit"](p)) for p in ({"method": "credit-card", "card": "e" * 24}, {"method": "bank-slip"})] == ["card", "method"] and len(sent()) == n)
+ok("Pix do crédito", RPC["buy_credit"]({"method": "pix"}) == {"ok": True} and len(sent()) == n + 1 and RPC["credit_options"]()["open"]["code"].startswith("0002"))
+ok("com um Pix aberto, nem o cartão cria outra cobrança", RPC["buy_credit"]({"method": "credit-card", "card": fake.CARD})["method"] == "pix" and len(sent()) == n + 1)
+S.reconciled, S.credits, S.reports, S.credit_invoice, S.buyable = False, 1, [], None, False
 
 print("5) ferramentas do bot")
 ok("nenhuma grava nem paga", set(TOOLS) == {"ir_status", "ir_tax_month", "ir_portfolio", "ir_dividends", "ir_tax_return"})

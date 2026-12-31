@@ -309,16 +309,81 @@ class Ir:
         out = {"connected": True, **self._ready(got)}
         if "error" in got["years"]:
             return {**out, "error": got["years"]["error"]}
+        ask = self._report_needs(obj(got["years"]["data"]))
         d, need = obj(got["years"]["data"]), obj(obj(obj(got["now"]).get("data")).get("requirements"))
 
         def year(y: dict) -> dict:
             kinds = y.get("availableTypes") or []
             return {"year": y.get("reportSubmissionYear"), "title": str(y.get("title") or ""), "subtitle": str(y.get("subtitle") or ""),
-                    "status": y.get("status"), "copy_paste": "COPY_AND_PASTE" in kinds, "prefilled": "PRE_FILLED" in kinds}
+                    "status": y.get("status"), "copy_paste": "COPY_AND_PASTE" in kinds, "prefilled": "PRE_FILLED" in kinds,
+                    **ask.get(y.get("reportSubmissionYear"), {"ready": None, "free": None, "asked": None})}      # None: could not check
         return {**out, "credits": obj(d.get("credits")).get("balance"), "current": year(obj(d.get("current"))),
                 "previous": [year(y) for y in rows(d.get("previous"))], "pending": {
                     "setup": d.get("portfolioConfiguration") is False or need.get("configuration") is False,
                     "review": need.get("reconciliation") is False}}
+
+    def _report_needs(self, d: dict) -> dict:
+        """{year: ready (nothing pending), free (uses no credit), asked (already sent)}. Empty when Grana IR does not say."""
+        years = [y for x in (obj(d.get("current")), *rows(d.get("previous"))) if isinstance(y := x.get("reportSubmissionYear"), int)]
+        if not years:
+            return {}
+        try:
+            r = obj(self.api.call("GET", "/tax-return/requirements?submissionYears=" + ",".join(map(str, years[:10]))))
+        except IrError:
+            return {}
+        return {y.get("submissionYear"): {"ready": r.get("portfolioConfiguration") is True and y.get("reconciliation") is True,
+                                          "free": y.get("alreadyHasAccessForYear") is True, "asked": obj(obj(y.get("progress")).get("copiaCola")).get("enviado") is True}
+                for y in rows(r.get("years"))}
+
+    def request_report(self, year) -> dict:
+        """Sends the report by e-mail; a year not released yet uses one credit. What would be refused is explained before asking."""
+        year = valid_year(year)
+        d = obj(self.api.call("GET", "/tax-returns"))
+        item = next((y for y in (obj(d.get("current")), *rows(d.get("previous"))) if y.get("reportSubmissionYear") == year), None)
+        need = self._report_needs(d).get(year)
+        if not item or item.get("status") == "unavailable":
+            raise IrError("year", "A declaração deste ano ainda não está liberada.")
+        if not need:
+            raise Unreachable()
+        if not need["ready"]:
+            raise IrError("pending", "Há pendências na carteira. Resolva antes de pedir o relatório.")
+        if not need["free"] and num(obj(d.get("credits")).get("balance")) < 1:
+            raise IrError("credit", "Você não tem crédito para este ano.")
+        return self._write("POST", "/tax-return/report", {"reportSubmissionYear": year})
+
+    def report_password(self) -> dict:
+        return {"password": str(obj(self.api.call("GET", "/tax-return/report-password")).get("password") or "")}
+
+    def _open_credit(self, d: dict) -> dict:
+        id = str(d.get("lastCreditChargeInvoiceId") or "")
+        return self._invoice(id) if re.fullmatch(OID, id) else {}
+
+    def credit_options(self) -> dict:
+        """One tax return credit: whether it can be bought, for how much, how, and the charge still open, if any."""
+        got = self.api.many(user="/user", actions="/bff/subscriptions/actions/customer", info="/payment-info", years="/tax-returns")
+        for g in got.values():
+            if "error" in g:
+                return {"error": g["error"]}
+        info, price = obj(got["info"]["data"]), obj(obj(obj(obj(got["user"]["data"]).get("subscription")).get("plan")).get("properties")).get("taxReturnCreditPrice")
+        last = self._open_credit(obj(got["years"]["data"]))
+        return {"allowed": obj(got["actions"]["data"]).get("isIndividualReportBuyingAllowed") is True and num(price) > 0, "price": price, "billing": self._billing(info),
+                "cards": self._cards(info), "open": last if last.get("status") == "pending" and last["method"] != "credit-card" else None}
+
+    def buy_credit(self, method: str, card: str = "") -> dict:
+        o = self.credit_options()
+        if "error" in o:
+            return o
+        if o["open"]:      # a second charge while this one can still be paid would be paying twice
+            return {"ok": True, **o["open"]}
+        if not o["allowed"]:
+            raise IrError("not_for_sale", "O seu plano não permite comprar um crédito avulso agora.")
+        if method not in ("pix", "credit-card"):
+            raise IrError("method", "Escolha Pix ou cartão.")
+        if not o["billing"]:
+            raise IrError("payment_info", "Faltam o seu nome e endereço de cobrança no Grana IR.")
+        if method == "credit-card" and card not in [c["id"] for c in o["cards"]]:
+            raise IrError("card", "Escolha um dos seus cartões salvos.")
+        return self._write("POST", "/tax-return/report/charge", {"paymentMethod": method, **({"creditCardId": card} if method == "credit-card" else {})})
 
     # -- brokerage link, by the same path as Grana IR on the web -----------------------------------------------
     def b3_check(self, cpf) -> dict:
@@ -394,19 +459,19 @@ class Ir:
         d = obj(self.api.call("GET", "/bff/income-tax/monthly"))
         return obj(obj(d.get("monthlyIncomeTax")).get(valid_month(month)))
 
-    @staticmethod
-    def _payment(month: str, method, code, qr, value) -> dict:
-        return {"month": month, "method": str(method or "").replace("_", "-"), "code": str(code or ""), "qr": str(qr or ""), "value": value}
-
     def open_charge(self, month: str) -> dict:
         """How to pay the charge this month already has. Creates nothing."""
         invoice = obj(self._month(month).get("charge")).get("invoiceId")
         if not re.fullmatch(OID, str(invoice or "")):
             raise IrError("no_charge", "Este mês ainda não tem cobrança gerada.")
-        i = obj(self.api.call("GET", f"/invoice/{invoice}"))
+        return {"month": month, **self._invoice(invoice)}
+
+    def _invoice(self, id: str) -> dict:
+        i = obj(self.api.call("GET", f"/invoice/{id}"))
         pix, slip, items = obj(i.get("pix")), obj(i.get("bankSlip")), rows(i.get("items"))
         value = cents(sum(num(x.get("price")) * (num(x.get("quantity")) or 1) for x in items)) if items else None
-        return {**self._payment(month, i.get("paymentMethod"), pix.get("qrCodeText") or slip.get("code"), pix.get("qrCode"), value), "status": i.get("status")}
+        return {"method": str(i.get("paymentMethod") or "").replace("_", "-"), "code": str(pix.get("qrCodeText") or slip.get("code") or ""),
+                "qr": str(pix.get("qrCode") or ""), "value": value, "status": i.get("status")}
 
     def payment_options(self, month: str) -> dict:
         """The ways to pay this month, with the value of each. Of a saved card, only brand and last digits leave here."""
@@ -415,7 +480,11 @@ class Ir:
         return {"month": month, "automatic": charge.get("canChargeAutomatically") is True, "value": num(charge.get("value")),
                 "methods": [k for k in METHODS if k in (charge.get("paymentMethodsAvailable") or [])],
                 "card_value": fee.get("amountChargedWithFee"), "card_fee": fee.get("feeValue"), "billing": self._billing(info),
-                "cards": [{"id": str(c.get("_id") or ""), "brand": str(c.get("brand") or ""), "last": str(c.get("lastDigits") or "")} for c in rows(info.get("creditCards"))]}
+                "cards": self._cards(info)}
+
+    @staticmethod
+    def _cards(info: dict) -> list:
+        return [{"id": str(c.get("_id") or ""), "brand": str(c.get("brand") or ""), "last": str(c.get("lastDigits") or "")} for c in rows(info.get("creditCards"))]
 
     @staticmethod
     def _billing(info: dict) -> bool:

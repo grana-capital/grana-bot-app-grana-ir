@@ -8,7 +8,7 @@
   "Sua carteira, seus proventos, o imposto mês a mês, as cobranças de DARF, os avisos e a situação da sua declaração.",
   "O seu CPF, só quando você vincula ou renova a B3. Ele vai para o Grana IR e não fica guardado no app."
  ],
- "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. O relatório da declaração e os planos continuam no Grana IR.",
+ "limits": "O bot só lê. Gerar o Pix ou o boleto do DARF, pagar com um cartão já salvo no Grana IR e tudo o que muda a sua conta só acontece quando você confirma na tela, vendo o valor. Pedir o relatório da declaração pode usar o seu crédito, e a confirmação avisa. Os planos e o preenchimento automático continuam no Grana IR.",
  "pages": [
   {
    "file": "carteira.html",
@@ -73,7 +73,9 @@
   "payment_options",
   "open_charge",
   "receipt",
-  "notices"
+  "notices",
+  "report_password",
+  "credit_options"
  ],
  "actions": [
   "inform_payment",
@@ -91,7 +93,9 @@
   "pay",
   "request_receipt",
   "optimize",
-  "notice"
+  "notice",
+  "request_report",
+  "buy_credit"
  ],
  "start": {
   "label": "Ver meu imposto",

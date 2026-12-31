@@ -47,6 +47,7 @@ class State:
         self.invoices = {PAID: "paid", OPEN: "pending"}
         self.info = {"fullName": "Ana Teste", "address": {"zipCode": "20000-000", "number": "1"}, "creditCards": [{"_id": CARD, "brand": "Visa", "lastDigits": "4242"}]}
         self.methods, self.receipt_asked = {}, []
+        self.credits, self.reconciled, self.reports, self.credit_invoice, self.buyable = 1, False, [], None, False
         self.notes = [{"id": f"{i:024x}", "title": f"Aviso {i}", "body": "Texto <b>do</b> aviso", "category": "x", "source": "radar", "link": None,
                        "status": "unread" if i < 3 else "read", "readAt": None, "receivedAt": NOW.isoformat(), "expiresAt": NOW.isoformat()} for i in range(25)]
         self.months = {
@@ -145,6 +146,21 @@ def serve(state: State):
                 return self._answer(200, {"_id": m[1], "status": s.invoices[m[1]], "paymentMethod": s.methods.get(m[1], "pix"), "items": [
                     {"description": "IR", "price": 480, "quantity": 1}, {"description": "Multa", "price": 9.5, "quantity": 1}],
                     "pix": {"qrCodeText": "00020126PIXDETESTE", "qrCode": "iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAAAAACMfPpKAAAAGklEQVR4nGP4z8CAibAIgUWxAVxqR02gvwkAQjH0DNFUjqUAAAAASUVORK5CYII="}})
+            if call == ("POST", "/tax-return/report"):
+                y = int(body["reportSubmissionYear"])
+                if y == NOW.year and y not in s.reports:
+                    s.credits -= 1
+                s.reports.append(y)
+                return self._answer(200, {"success": True})
+            if call == ("POST", "/tax-return/report/charge"):
+                card = body["paymentMethod"] == "credit-card"
+                s.invoices[NEW], s.methods[NEW], s.credit_invoice = "paid" if card else "pending", body["paymentMethod"].replace("-", "_"), NEW
+                s.credits += card
+                return self._answer(200, {"status": "sent", "invoiceId": NEW})
+            if self.command == "GET" and self.path.startswith("/tax-return/requirements?submissionYears="):
+                return self._answer(200, {"portfolioConfiguration": True, "creditBalance": s.credits, "years": [
+                    {"submissionYear": y, "reconciliation": s.reconciled or y < NOW.year, "alreadyHasAccessForYear": y < NOW.year or y in s.reports,
+                     "progress": {"copiaCola": {"gerado": y in s.reports, "enviado": y in s.reports}}} for y in map(int, self.path.split("=")[1].split(","))]})
             if m := re.fullmatch(r"/darf-receipt/request/([0-9a-f]{24})", self.path):
                 s.receipt_asked.append(m[1])
                 next(c for x in s.months.values() if (c := x.get("charge", {})).get("id") == m[1])["darfReceiptPending"] = True
@@ -240,8 +256,12 @@ def serve(state: State):
             got = {"/bff/income-tax/monthly": lambda: {"portfolioIncomplete": False, "lastIntegration": NOW.isoformat(), "monthlyIncomeTax": s.months},
                    "/onboarding/status": lambda: s.onboarding, "/api/engine/statuses": lambda: s.statuses, "/v2/portfolio": s.metrics,
                    "/api/engine/portfolio/positions/current": s.positions, "/api/engine/portfolio/provisions/summary": s.dividends,
-                   "/tax-return": lambda: {"reportSubmissionYear": str(NOW.year), "requirements": {"reconciliation": False, "configuration": True}},
-                   "/tax-returns": lambda: {"portfolioConfiguration": True, "credits": {"balance": 1}, "current": year(NOW.year, "locked", ["COPY_AND_PASTE", "PRE_FILLED"]),
+                   "/user": lambda: {"_id": "u1", "email": "ana@exemplo.com", "name": "Ana Teste", "phoneNumber": "5500000000000",
+                                     "subscription": {"plan": {"_id": "p", "properties": {"taxReturnCreditPrice": 99.9}}}},
+                   "/tax-return/report-password": lambda: {"password": "aB3xYz"},
+                   "/bff/subscriptions/actions/customer": lambda: {"isIndividualReportBuyingAllowed": s.buyable},
+                   "/tax-return": lambda: {"reportSubmissionYear": str(NOW.year), "requirements": {"reconciliation": s.reconciled, "configuration": True}},
+                   "/tax-returns": lambda: {"portfolioConfiguration": True, "credits": {"balance": s.credits}, "lastCreditChargeInvoiceId": s.credit_invoice, "current": year(NOW.year, "locked", ["COPY_AND_PASTE", "PRE_FILLED"]),
                                             "previous": [year(NOW.year - 1, "unlocked", ["COPY_AND_PASTE"])]}}.get(self.path)
             return self._answer(200, got()) if got and self.command == "GET" else self._answer(404, {})
 

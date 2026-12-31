@@ -25,6 +25,8 @@ READ = [("GET", r"/onboarding/status"), ("GET", r"/api/engine/statuses"), ("GET"
         ("GET", SETUP), ("GET", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)\?year={YEAR}"),
         ("GET", rf"/bff/income-tax/portfolio-cutoff-history\?year={YEAR}"),
         ("GET", rf"/invoice/{OID}"), ("GET", r"/payment-info"), ("GET", rf"/darf-receipt/{OID}"),
+        ("GET", r"/user"), ("GET", rf"/tax-return/requirements\?submissionYears={YEAR}(?:,{YEAR}){{0,9}}"), ("GET", r"/tax-return/report-password"),
+        ("GET", r"/bff/subscriptions/actions/customer"),
         ("GET", r"/notifications\?limit=20(?:&status=(?:unread|read))?(?:&cursor=[A-Za-z0-9_%.-]{1,300})?")]
 # Grana Bot holds what changes the account until the person confirms on its own screen
 WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)"),
@@ -32,6 +34,7 @@ WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|interme
          ("POST", r"/income-tax/charge/informed-payment"), ("DELETE", rf"/income-tax/charge/informed-payment/{MONTH}"),
          ("GET", rf"/darf-receipt/request/{OID}"),      # a GET that writes
          ("POST", r"/income-tax/charge"), ("POST", r"/income-tax/charge/request"), ("POST", r"/income-tax/optimization"),
+         ("POST", r"/tax-return/report"), ("POST", r"/tax-return/report/charge"),
          ("PATCH", rf"/notifications/{OID}/(?:read|unread)"), ("POST", r"/notifications/read-all"), ("DELETE", rf"/notifications/{OID}")]
 
 

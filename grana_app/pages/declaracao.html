@@ -1,4 +1,4 @@
-<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header icones=interface -->
+<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header,BottomSheet,RadioGroup,TextField icones=interface -->
 <style>
 /* shared:start (same block in every page) */
 /* only where things go: color, type and corners come from the design system pieces */
@@ -28,11 +28,12 @@ html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
 @media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
 /* shared:end */
-
+.ir-qr{display:block;width:200px;height:200px;margin:0 auto;padding:var(--ds-space-12);background:#fff;image-rendering:pixelated}
 </style>
 <div class="ds ir" data-ler>
 <div class="ds-titulo"><div><h1>Declaração</h1></div></div>
 <div id="corpo" class="ir-pilha"></div>
+<dialog id="folha" class="ir-janela" aria-modal="true" aria-labelledby="fT"></dialog>
 </div>
 <script>
 /* shared:start (same block in every page) */
@@ -87,19 +88,54 @@ const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
 let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
 const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
 /* shared:end */
-const FONTE='tax_return', ST={unavailable:['Ainda não liberada','neutral'],locked:['Solicitar','info'],unlocked:['Disponível','success']};
-const est=y=>{const s=ST[y.status]||[y.status||'','neutral']; return s[0]?tag(s[0],s[1]):''};
-const NOMES=y=>[y.copy_paste&&'Relatório Copia & Cola',y.prefilled&&'Preenchimento Automático'].filter(Boolean);
-const cam=(t,p,on,fora)=>card('<h2>'+esc(t)+'</h2><p>'+p+'</p>'+(on?acoes(btn('Pedir o link na conversa','link','secondary','data-k="'+esc(t)+'"')):'<p data-legenda>'+(fora?'Ainda não liberado. Previsão: março.':'Não disponível para este ano.')+'</p>'));
+const FONTE='tax_return', ST={unavailable:['Ainda não liberada','neutral'],locked:['Sem acesso','neutral'],unlocked:['Disponível','success']};
+const est=y=>{const s=y.asked?['Relatório enviado','success']:y.status==='locked'&&D.credits>0?['Usa 1 crédito','info']:ST[y.status]||[y.status||'','neutral']; return s[0]?tag(s[0],s[1]):''};
+const erroP='<p class="ir-mal" data-erro role="alert"></p>';
 const pend=(t,p,d)=>'<'+(d?'button type="button" data-toca data-do="'+d+'"':'div')+' class="ds-row" data-tone="default" data-dois><span class="ds-row-texto"><b>'+t+'</b><small>'+p+'</small></span>'+(d?I('avancar',16):'')+'</'+(d?'button':'div')+'>';
+/* what this year's report needs now, in the order Grana IR checks it */
+function relatorio(y){const k='data-k="'+esc(y.year)+'"';
+  if(!y.copy_paste) return '<p>Não disponível para este ano.</p>';
+  if(y.status==='unavailable') return '<p>Ainda não liberado. Previsão: março.</p>';
+  if(y.ready==null) return '<p>Não consegui conferir a situação deste relatório agora.</p>'+acoes(btn('Carregar novamente','reler'));
+  if(y.asked) return '<p>O relatório foi para o seu e-mail. Para abrir, use a senha.</p>'+erroP+acoes(btn('Ver a senha','senha','primary'),y.ready?btn('Reenviar relatório','pedir','secondary',k):'');
+  if(!y.ready) return '<p>Há pendências na sua carteira. Quando elas forem resolvidas, dá para pedir o relatório.</p>';
+  if(y.free||D.credits>0) return '<p>'+(y.free?'Este ano já está liberado: o pedido não usa crédito.':'O pedido usa 1 crédito.')+' O relatório chega por e-mail.</p>'+erroP+acoes(btn('Pedir relatório','pedir','primary',k));
+  return '<p>Você precisa de 1 crédito para este ano.</p>'+acoes(btn('Comprar crédito','comprar','primary'))}
 function desenhar(){
-  const a=D.current, p=D.pending, fora=a.status==='unavailable', falta=p.setup&&!(D.setup_incomplete&&!D.b3_expired); let h=avisos(D)
+  const a=D.current, p=D.pending, fora=a.status==='unavailable', falta=p.setup&&!(D.setup_incomplete&&!D.b3_expired), abertos=[...document.querySelectorAll('details[data-ano][open]')].map(x=>x.dataset.ano); let h=avisos(D)
     +card(topo('Declaração '+esc(a.year||''),est(a))+(a.subtitle?'<p>'+esc(a.subtitle)+'</p>':'')+(D.credits!=null?fatos([['Créditos',esc(D.credits)]]):''));
   if(p.setup||p.review) h+='<section class="ds-list" data-tone="card"><header><h3>Pendências</h3></header><div class="ds-list-linhas">'+(falta||!p.review?pend('Configuração de Carteira','Falta configurar a carteira antes de declarar.','configurar'):'')+(p.review?pend('Carteira em revisão','Os dados da B3 precisam de um ajuste da equipe do Grana antes de gerar a declaração.'):'')+'</div></section>';
-  h+='<div class="ir-dois">'+cam('Preenchimento Automático','Importe automaticamente seus dados para o Programa da Receita. Use no computador em que ele está instalado.',a.prefilled&&!fora,fora)
-    +cam('Relatório Copia & Cola','Receba um tutorial com todos os seus dados para copiar e colar no Programa da Receita.',a.copy_paste&&!fora,fora)+'</div><p class="ir-leg">O pedido é feito em '+SITE+'/declaracao e pode usar o seu crédito.</p>';
-  if(D.previous.length) h+='<section class="ds-list" data-tone="card"><header><h3>Anos anteriores</h3></header><div class="ds-list-linhas">'+D.previous.map(y=>'<div class="ds-row" data-tone="default" data-dois><span class="ds-row-texto"><b>'+esc(y.title||y.year)+'</b><small>'+esc(NOMES(y).join(' · ')||y.subtitle)+'</small></span>'+est(y)+'</div>').join('')+'</div></section>';
+  h+='<div class="ir-dois">'+card('<h2>Relatório Copia & Cola</h2><p>Um tutorial com todos os seus dados para copiar e colar no Programa da Receita.</p>'+relatorio(a))
+    +card('<h2>Preenchimento Automático</h2><p>Importe automaticamente seus dados para o Programa da Receita. Use no computador em que ele está instalado.</p>'+(a.prefilled&&!fora?acoes(btn('Pedir o link na conversa','link')):'<p data-legenda>'+(fora?'Ainda não liberado. Previsão: março.':'Não disponível para este ano.')+'</p>'))+'</div>';
+  if(D.previous.length) h+='<section class="ds-list" data-tone="card"><header><h3>Anos anteriores</h3></header><div class="ds-list-linhas ir-linhas">'+D.previous.map(y=>'<details data-ano="'+esc(y.year)+'"'+(abertos.includes(String(y.year))?' open':'')+'><summary class="ds-row" data-tone="default" data-dois data-toca><span class="ds-row-texto"><b>'+esc(y.title||y.year)+'</b><small>'+esc(y.subtitle)+'</small></span>'+est(y)+SETA+'</summary><div class="ir-dentro ir-pilha" data-caixa>'+relatorio(y)+'</div></details>').join('')+'</div></section>';
   $('#corpo').innerHTML=h; GB.contexto(D)}
-DO.link=b=>GB.pedir('Me manda o link da Declaração '+(D.current.year||'')+' ('+b.dataset.k+') no Grana IR');
+const F=$('#folha'), abre=(t,p,meio,...b)=>{F.innerHTML='<div class="ds-folha-fundo"'+W()+'><div class="ds-folha" data-camada><i></i><header><div><h2 id="fT">'+t+'</h2><p>'+p+'</p></div></header>'+(meio?'<div class="ds-folha-meio">'+meio+'</div>':'')+'<footer>'+b.join('')+'</footer></div></div>'; if(!F.open) F.showModal()};
+F.addEventListener('mousedown',e=>{if(e.target.classList.contains('ds-folha-fundo')) F.close()});
+const recarrega=async()=>{D=null; await ler()}, perto=(b,x)=>{const c=b.closest('[data-caixa],.ds-card'), e=c&&c.querySelector('[data-erro]'); if(e) e.textContent=x||''};
+let sujo=false; F.addEventListener('close',()=>{if(sujo){sujo=false; recarrega()}});
+/* the action's own window is outside this page, so there is nothing to ask here first */
+async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.append(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(!r) perto(b,x); return r}
+const fecha=btn('Agora não','fechar','text'), fim=btn('Fechar','fechar','text');
+const campo=(t,v)=>'<div class="ds-campo"'+W()+'><label for="fC">'+t+'</label><div class="ds-campo-caixa"><input type="text" id="fC" readonly value="'+esc(v)+'"></div></div>';
+function codigo(r){const qr=/^[A-Za-z0-9+/=]{20,}$/.test(r&&r.qr||''), pix=r&&r.method==='pix';
+  if(!r||r.error||!r.code) return abre('Código de pagamento',esc(r&&r.error&&r.error.message||'O código ainda não chegou. Feche e toque em Comprar crédito para ver de novo.'),'',fim);
+  abre(pix?'Pague via Pix':'Boleto gerado','Pague no aplicativo do seu banco. O crédito aparece aqui quando o Grana IR confirmar.',(r.value==null?'':din(r.value))+(pix&&qr?'<img class="ir-qr" alt="QR code do Pix" src="data:image/png;base64,'+r.qr+'">':'')+campo(pix?'Pix copia e cola':'Linha digitável',r.code),fim,btn('Copiar código','copiar','primary'))}
+const opcoes=()=>GB.servico('credit_options').catch(()=>null);
+Object.assign(DO,{fechar:()=>F.close(),
+  link:()=>GB.pedir('Me manda o link da Declaração '+(D.current.year||'')+' (Preenchimento Automático) no Grana IR'),
+  pedir:async b=>{const ano=+b.dataset.k; if(await direto(b,'request_report',{year:ano})){sujo=true; abre('Relatório a caminho','O relatório da declaração '+ano+' chega em alguns instantes no seu e-mail. Para abrir, use a senha.','',fim,btn('Ver a senha','senha','primary'))}},
+  senha:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await GB.servico('report_password').catch(()=>null); if(b.isConnected) trava(b,false,n);
+    if(r&&r.password) abre('Senha do relatório','Use para abrir o arquivo que chegou no seu e-mail.',campo('Senha',r.password),fim,btn('Copiar senha','copiar','primary')); else abre('Senha do relatório',esc(r&&r.error&&r.error.message||'Não consegui buscar a senha agora. Tente de novo em instantes.'),'',fim)},
+  comprar:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await opcoes(); if(b.isConnected) trava(b,false,n);
+    if(!r||r.error||r.connected===false) return abre('Comprar crédito',esc(r&&r.error&&r.error.message||'Não consegui buscar o preço agora. Tente de novo em instantes.'),'',fecha);
+    if(r.open){sujo=true; return codigo(r.open)}
+    if(!r.allowed) return abre('Crédito avulso indisponível','O seu plano no Grana IR não permite comprar um crédito avulso agora. Veja os planos em '+SITE+'.','',fecha);
+    if(!r.billing) return abre('Faltam seus dados de cobrança','A cobrança precisa do seu nome e endereço. Complete no Grana IR, em '+SITE+', e volte aqui.','',fecha);
+    const L=[['pix','','Pix','Você paga com o código, no seu banco'],...r.cards.map(c=>['credit-card',c.id,(c.brand||'Cartão')+' final '+c.last,'Cobrado na hora, em uma vez'])];
+    abre('Comprar 1 crédito de declaração','Vale para o relatório de um ano. Antes de gerar, você confere e confirma o valor.','<fieldset class="ds-escolhas ds-list"'+W()+'><legend>Forma de pagamento</legend><div class="ds-list-linhas">'+L.map((x,i)=>'<label class="ds-row" data-toca data-dois><input type="radio" name="forma" value="'+x[0]+'" data-cartao="'+esc(x[1])+'"'+(i?'':' checked')+'><i aria-hidden="true"></i><span class="ds-row-texto"><b>'+esc(x[2])+'</b><small>'+x[3]+'</small></span><em data-nota>'+R(r.price)+'</em></label>').join('')+'</div></fieldset>'+erroF,fecha,btn('Continuar','compra','primary'))},
+  compra:async b=>{const i=F.querySelector('[name=forma]:checked'), r=await age(b,'buy_credit',{method:i.value,card:i.dataset.cartao},'Aguardando você…'); sujo=true;
+    if(!r) return; if(r.code) return codigo(r); if(i.value==='credit-card') return abre('Pagamento enviado','O crédito aparece aqui quando o Grana IR confirmar o pagamento.','',fim);
+    const o=await opcoes(); codigo(o&&o.open||o)},
+  copiar:b=>{const i=$('#fC'); i.focus(); i.select(); i.setSelectionRange(0,i.value.length); let ok=false; try{ok=document.execCommand('copy')}catch(x){} b.textContent=ok?'Copiado':'Selecione e copie'}});
 iniciar();
 </script>
