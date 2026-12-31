@@ -1,147 +1,63 @@
-<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header,SegmentedControl,BottomSheet,RadioGroup,TextField,Select,FeatureList icones=interface -->
-<style>
-/* shared:start (same block in every page) */
-/* only where things go: color, type and corners come from the design system pieces */
-.gb-vivo:not(.velho){display:none}
-html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
-.ir :is(ul,ol){margin:0;padding-left:0}.ir .ds-row b{overflow-wrap:normal}
-.ir,.ir-pilha{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-content:start}
-.ir{max-width:1200px;margin:0 auto}.ir[data-ler]{max-width:720px}
-.ir section{margin-top:0}.ir p+p{margin-top:0}
-.ir h2{margin:0;font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
-.ir h3{margin:0;font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large);color:var(--ds-text)}
-.ir .ir-bom{color:var(--ds-text-success)}.ir .ir-mal{color:var(--ds-text-danger)}.ir .ir-at{color:var(--ds-text-warning)}
-.ir .ir-leg{font:var(--ds-type-body-small);letter-spacing:var(--ds-tracking-body-small);color:var(--ds-text-subtlest)}
-.ir #fE:empty,.ir #fR:empty{display:none}
-.ir-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-8) var(--ds-space-12)}
-.ir-acoes{display:flex;flex-direction:column;gap:var(--ds-space-8)}
-.ir-faixa{display:flex;gap:var(--ds-space-8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--gb-margem));padding:var(--ds-space-6) var(--gb-margem)}
-.ir-dois{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16)}.ir-dois>.ds-card>.ir-acoes:last-child{margin-top:auto}
-.ir-linhas>*+*{border-top:var(--ds-stroke-thin) solid var(--ds-border-subtle)}
-.ir summary{cursor:pointer;list-style:none}.ir summary::-webkit-details-marker{display:none}
-.ir-seta{display:inline-flex;flex:none;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
-.ir details[open]>summary>.ir-seta{transform:rotate(180deg)}
-.ir-dentro{padding:0 var(--ds-space-16) var(--ds-space-16)}
-.ir-mais>summary{display:flex;align-items:center;gap:var(--ds-space-6);min-height:44px;font:var(--ds-type-label-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text)}
-.ir-mais>div{display:grid;gap:var(--ds-space-12);padding-top:var(--ds-space-8);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtle)}
-.ir-janela{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ds-text)}.ir-janela::backdrop{background:none}
-@media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
-/* shared:end */
-.ir-qr{display:block;width:200px;height:200px;margin:0 auto;padding:var(--ds-space-12);background:#fff;image-rendering:pixelated}
-.ir .ds-facts dd{overflow-wrap:anywhere}
-.ir .ds-campo[hidden]{display:none}
-.ir .ds-folha-meio{scroll-padding-block:var(--ds-space-24);padding-bottom:var(--ds-space-8)}
-</style>
-<div class="ds ir" data-ler>
-<div class="ds-titulo"><div><h1>Plano e conta</h1></div></div>
-<div id="corpo" class="ir-pilha"></div>
-<dialog id="folha" class="ir-janela" aria-modal="true" aria-labelledby="fT"></dialog>
-</div>
+<!-- gb:pagina pecas=FeatureList -->
 <script>
-/* shared:start (same block in every page) */
-const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
-const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
-const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
-/* Design system pieces. W(): on a computer they take mouse sizes */
-const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'', IC=(window.GB_ICONES||{}).interface||{};
-const I=(n,s=20)=>`<span class="ds-icon" aria-hidden="true" style="width:${s}px;height:${s}px">${IC[n]||''}</span>`, SETA=`<span class="ir-seta">${I('abrir',16)}</span>`;
-const btn=(t,d,v='secondary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block${W()} data-do="${d}" ${x}>${t}</button>`;
-const acoes=(...b)=>`<div class="ir-acoes">${b.join('')}</div>`, tag=(t,tom='neutral')=>`<span class="ds-tag" data-tone="${tom}">${esc(t)}</span>`;
-const card=(h,x='')=>`<section class="ds-card" data-padding="md" ${x}>${h}</section>`, topo=(a,b)=>`<div class="ir-topo"><h2>${a}</h2>${b||''}</div>`;
-const din=(v,t='')=>`<span class="ds-money"${t?` data-size="${t}"`:''}>${R(v)}</span>`;
-const fatos=a=>`<dl class="ds-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd class="ds-num">${v}</dd></div>`).join('')}</dl>`;
-const mais=(t,h)=>`<details class="ir-mais"><summary>${t}${SETA}</summary><div>${h}</div></details>`;
-const chip=(t,d,k,on,x='')=>`<button type="button" class="ds-chip" data-size="sm"${W()} data-do="${d}" data-k="${esc(k)}" aria-pressed="${!!on}" ${x}><span>${esc(t)}</span></button>`;
-const seg=(r,d,ops,v)=>`<div class="ds-seg" role="radiogroup" aria-label="${r}"${W()} style="--n:${ops.length};--i:${ops.findIndex(o=>o[0]===v)}">${ops.map(([k,t])=>`<button type="button" role="radio" aria-checked="${k===v}" tabindex="${k===v?0:-1}" data-do="${d}" data-k="${k}">${t}</button>`).join('')}</div>`;
-const campoBusca=(t,v)=>`<div class="ds-busca" role="search"${W()}>${I('buscar')}<input type="search" id="busca" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></div>`;
-const faixa=(tom,t,d,b,tit)=>`<aside class="ds-banner" data-tone="${tom}" role="status">${I({warning:'atencao',danger:'erro',success:'concluido'}[tom]||'informacao')}<div>${tit?`<b>${tit}</b>`:''}<p>${t}</p>${d?`<button type="button" class="ds-banner-acao" data-do="${d}">${b}</button>`:''}</div></aside>`;
-const bloco=(t,p,b,ic='informacao')=>`<section class="ds-vazio"><span>${I(ic,26)}</span><h2>${esc(t)}</h2><p>${esc(p)}</p>${b||''}</section>`;
-const CARREGA=`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando…</span><div class="ir-pilha" aria-hidden="true"><span class="ds-skeleton" data-shape="block" style="width:100%;height:150px"></span><span class="ds-skeleton" data-shape="block" style="width:100%;height:220px"></span></div></div>`;
-const REDO=btn('Carregar novamente','reler').replace(' data-block','');
-/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
-let parada=d=>{
-  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.',btn('Abrir Apps','apps','primary').replace(' data-block',''),'link');
-  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.',btn('Vincular a B3','b3','primary').replace(' data-block',''),'link');
-  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO,'atualizar');
-  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO,'erro');
-  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO,'erro');
-  return ''};
-/* one notice at a time: the most serious first */
-const avisos=d=>d.b3_expired?faixa('warning','A permissão da B3 venceu e os números podem estar velhos.','b3','Renovar a permissão')
-  :d.setup_incomplete?faixa('warning','Ainda falta um passo para você ter a sua Carteira totalmente configurada.','configurar','Continuar configuração','Configuração de Carteira')
-  :d.b3_late?faixa('info','Instabilidade na B3: dados serão atualizados assim que normalizar.'):'';
-const trava=(b,on,t)=>{b.disabled=on; b.toggleAttribute('data-off',on); if(t!=null) b.textContent=t};
-const erroF='<p id="fE" class="ir-mal" role="alert"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
-/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
-async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo||'Aguarde…'); diz(''); let r;
-  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
-  if(b.isConnected) trava(b,false,t);
-  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
-document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
-const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
-new MutationObserver(aVista).observe($('#corpo'),{childList:true});
-let D=null, visto='';
-let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
-const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
-const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO,'sem-internet'); GB.contexto({erro:'a página não conseguiu falar com o app'})};
-const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
-let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
-const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
-/* shared:end */
-const FONTE='account', TIPO={subscribe:['Assinar','Assinar'],renew:['Renovar o plano','Renovar'],upgrade:['Mudar de plano','Mudar para este plano'],'test-drive':['Experimentar outro plano','Experimentar']};
+const {html,ui}=GB, SITE='web.grana.capital';
+const TIPO={subscribe:['Assinar','Assinar'],renew:['Renovar o plano','Renovar'],upgrade:['Mudar de plano','Mudar para este plano'],'test-drive':['Experimentar outro plano','Experimentar']};
 const FORA={APPLE:'A sua assinatura é da App Store. Para renovar, trocar ou cancelar, use a sua conta da Apple.',GOOGLE:'A sua assinatura é da Google Play. Para renovar, trocar ou cancelar, use a sua conta do Google.',B3:'O seu plano é gerenciado pela B3, na Área do Investidor.'};
-const CAMPOS=[['name','Nome completo','name'],['zip','CEP','postal-code'],['street','Rua','address-line1'],['number','Número','off'],['extra','Complemento (se tiver)','address-line2'],['district','Bairro','off'],['city','Cidade','address-level2'],['state','Estado','address-level1']];
+const CAMPOS=[['name','Nome completo','name'],['zip','CEP','postal-code'],['street','Rua','address-line1'],['number','Número'],['extra','Complemento (se tiver)','address-line2'],['district','Bairro'],['city','Cidade','address-level2'],['state','Estado','address-level1']];
+const fechar=(t='Fechar')=>ui.botao(t,'gb-fechar',{tipo:'text'}), principal=(t,faz,k)=>ui.botao(t,faz,{k,tipo:'primary'});
+const dia=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'', ultimo=s=>s?dia(new Date(Date.parse(s+'T12:00:00Z')-864e5).toISOString()):'';
 let ciclo='ANNUAL', oferta=null;
-const erroP='<p class="ir-mal" data-erro role="alert"></p>', ultimo=s=>s?dmy(new Date(Date.parse(s+'T12:00:00Z')-864e5).toISOString().slice(0,10)):'';
-const inclui=p=>p.perks.length?'<ul class="ds-fatos">'+p.perks.map(x=>'<li>'+I(x.no?'fechar':'confirmar',21)+'<span>'+esc(x.text)+(x.note?'<br><span class="ir-leg">'+esc(x.note)+'</span>':'')+'</span></li>').join('')+'</ul>':'';
-const vende=(k,p)=>card('<h2>'+esc(k==='subscribe'?p.name:TIPO[k][0])+'</h2>'+(k==='subscribe'?(p.pitch?'<p>'+esc(p.pitch)+'</p>':''):'<p>Plano '+esc(p.name)+'</p>')+din(p.price)+'<p class="ir-leg">'+(p.full>p.price?'De '+R(p.full)+'. ':'')+(p.cycle==='MONTHLY'?'Cobrado todo mês.':'Cobrado por ano'+(p.installments>1?', em até '+p.installments+' vezes no cartão.':'.'))+'</p>'
-  +(k==='renew'?(D.plan.overdue?'':'<p>Renovar agora soma um período ao fim do plano atual.</p>'):mais('O que está incluso',inclui(p)))+acoes(btn(TIPO[k][1],'comprar',k==='renew'?'secondary':'primary','data-k="'+k+'" data-id="'+esc(p.id)+'"')));
-function desenhar(){const p=D.plan, o=D.offers, b=D.billing, dentro=D.source==='INTERNAL';
-  let h=card(topo('Plano '+esc(p.name),p.overdue?tag('Vencido','danger'):p.paid?tag('Ativo','success'):'')
-    +(p.paid&&p.until?'<p>'+(p.overdue?'O pagamento da renovação está pendente. Renove para não perder o acesso.':'Ativo até '+ultimo(p.until)+'.')+'</p>':'')+(FORA[D.source]?'<p>'+FORA[D.source]+'</p>':'')
-    +(dentro&&p.paid?'<p>'+(D.auto_renew?'A renovação automática está ligada.':'A renovação automática está desligada.')+'</p>':'')+(p.perks.length?mais('O que está incluso',inclui(p)):'')
-    +(dentro&&p.paid?erroP+acoes(D.auto_renew?btn('Cancelar assinatura','renova','text','data-k=""'):btn('Religar renovação','renova','secondary','data-k="1"')):''));
-  if(o===null) h+=faixa('warning','Não consegui ver as ofertas de plano agora.','reler','Carregar novamente');
-  else{const L=o.subscribe||[]; if(L.length){const tem=c=>L.some(x=>(x.cycle==='MONTHLY')===(c==='MONTHLY')); if(!tem(ciclo)) ciclo=ciclo==='ANNUAL'?'MONTHLY':'ANNUAL';
-      h+='<h2>Escolha um plano</h2>'+(tem('ANNUAL')&&tem('MONTHLY')?seg('Período','ciclo',[['ANNUAL','Por ano'],['MONTHLY','Por mês']],ciclo):'')+L.filter(x=>(x.cycle==='MONTHLY')===(ciclo==='MONTHLY')).map(x=>vende('subscribe',x)).join('')}
-    h+=['upgrade','test-drive','renew'].flatMap(k=>(o[k]||[]).map(x=>vende(k,x))).join('')}
-  h+=card('<h2>Dados de cobrança</h2>'+(!b?'<p>Não consegui ler os seus dados de cobrança agora.</p>':b.ready?fatos([['Nome',esc(b.name)],['Endereço',esc([b.street,b.number,b.extra].filter(Boolean).join(', '))],['Bairro',esc(b.district)],['Cidade',esc([b.city,b.state].filter(Boolean).join(', '))],['CEP',esc(b.zip.replace(/^(\d{5})-?(\d{3})$/,'$1-$2'))]]):'<p>Faltam o seu nome e endereço. Sem eles, o Grana IR não gera cobrança.</p>')+(b?acoes(btn(b.ready?'Alterar':'Preencher dados','cobranca',b.ready?'secondary':'primary')):''));
-  h+=card('<h2>Cartões</h2>'+(D.cards.length?D.cards.map(c=>'<div class="ir-pilha" data-caixa>'+topo2((c.brand||'Cartão')+' final '+c.last,c.best?tag('Preferido','info'):'')+erroP+acoes(...[c.best?'':btn('Usar como preferido','cartao','secondary','data-k="prefer" data-id="'+esc(c.id)+'"'),btn('Remover','cartao','text','data-k="remove" data-id="'+esc(c.id)+'"')].filter(Boolean))+'</div>').join(''):'<p>Nenhum cartão salvo.</p>')
-    +'<p class="ir-leg">Para salvar um cartão novo, use '+SITE+'. O número do cartão nunca passa por aqui.</p>');
-  h+=card('<h2>Contador</h2>'+(D.offices===null?'<p>Não consegui ver com quem você compartilha agora.</p>':D.offices.length?D.offices.map(x=>'<div class="ir-pilha" data-caixa>'+topo2(x.name,tag('Só leitura'))+'<p>Vê a sua carteira, o IR mensal e a declaração'+(x.since?' desde '+dmy(x.since):'')+'. Não pode mudar nada.</p>'+erroP+acoes(btn('Parar de compartilhar','escritorio','secondary','data-k="unlink" data-c="'+esc(x.code)+'"'))+'</div>').join('')
-    :'<p>Deixe o seu contador ver a carteira, o IR mensal e a declaração, sem poder mudar nada. Peça a ele o código do escritório.</p><div class="ds-campo"'+W()+'><label for="cod">Código do escritório</label><div class="ds-campo-caixa"><input type="text" id="cod" autocomplete="off" autocapitalize="characters" maxlength="12"></div></div>'+erroP+acoes(btn('Compartilhar','escritorio','primary','data-k="link"'))));
-  h+=card('<h2>Perfil</h2>'+fatos([['Nome',esc(D.name)],['E-mail',esc(D.email)]])+'<p class="ir-leg">Para mudar nome, e-mail ou senha, use '+SITE+'.</p>'+acoes(btn('Termos de uso','abrir','text','data-k="termos"'),btn('Política de privacidade','abrir','text','data-k="privacidade"')));
-  $('#corpo').innerHTML=h; GB.contexto({plano:p.name,ativo_ate:ultimo(p.until),renovacao_automatica:D.auto_renew,cobranca_preenchida:!!(b&&b.ready),cartoes:D.cards.length,contador:!!(D.offices&&D.offices.length)})}
-const topo2=(a,b)=>'<div class="ir-topo"><h3>'+esc(a)+'</h3>'+(b||'')+'</div>';
-const F=$('#folha'), abre=(t,p,meio,...b)=>{F.innerHTML='<div class="ds-folha-fundo"'+W()+'><div class="ds-folha" data-camada><i></i><header><div><h2 id="fT">'+t+'</h2><p>'+p+'</p></div></header>'+(meio?'<div class="ds-folha-meio">'+meio+'</div>':'')+'<footer>'+b.join('')+'</footer></div></div>'; if(!F.open) F.showModal()};
-F.addEventListener('mousedown',e=>{if(e.target.classList.contains('ds-folha-fundo')) F.close()});
-const recarrega=async()=>{D=null; await ler()}, perto=(b,x)=>{const c=b.closest('[data-caixa],.ds-card'), e=c&&c.querySelector('[data-erro]'); if(e) e.textContent=x||''};
-let sujo=false; F.addEventListener('close',()=>{if(sujo){sujo=false; recarrega()}});
-/* the action's own window is outside this page, so there is nothing to ask here first */
-async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.prepend(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(r) await recarrega(); else perto(b,x)}
-const fecha=btn('Agora não','fechar','text'), fim=btn('Fechar','fechar','text');
-function codigo(r){const qr=/^[A-Za-z0-9+/=]{20,}$/.test(r&&r.qr||'');
-  if(!r||r.error||!r.code) return abre('Pix gerado',esc(r&&r.error&&r.error.message||'O código ainda não chegou. Repita o pedido em instantes: enquanto este Pix estiver aberto, o Grana IR mostra o mesmo.'),'',fim);
-  abre('Pague via Pix','Pague no aplicativo do seu banco. O plano muda aqui quando o Grana IR confirmar.',(r.value==null?'':din(r.value))+(qr?'<img class="ir-qr" alt="QR code do Pix" src="data:image/png;base64,'+r.qr+'">':'')+'<div class="ds-campo"'+W()+'><label for="fC">Pix copia e cola</label><div class="ds-campo-caixa"><input type="text" id="fC" readonly value="'+esc(r.code)+'"></div></div>',fim,btn('Copiar código','copiar','primary'))}
-const parcelas=()=>{const e=$('#fPcaixa'), i=F.querySelector('[name=forma]:checked'); if(e) e.hidden=!i||i.value!=='credit-card'};
-F.addEventListener('change',parcelas);
-Object.assign(DO,{fechar:()=>F.close(),abrir:b=>GB.abrir(b.dataset.k),ciclo:b=>{ciclo=b.dataset.k; desenhar()},
-  renova:b=>direto(b,'auto_renew',{on:!!b.dataset.k}), cartao:b=>direto(b,'card',{action:b.dataset.k,id:b.dataset.id}),
-  escritorio:b=>direto(b,'office',{action:b.dataset.k,code:b.dataset.c||$('#cod').value}),
-  comprar:b=>{const k=b.dataset.k, p=(D.offers[k]||[]).find(x=>x.id===b.dataset.id); if(!p) return; oferta=[k,p];
-    if(!D.billing||!D.billing.ready) return abre('Faltam seus dados de cobrança','O Grana IR precisa do seu nome e endereço para gerar a cobrança.','',fecha,btn('Preencher dados','cobranca','primary'));
-    const L=[['pix','','Pix','Você paga com o código, no seu banco'],...D.cards.map(c=>['credit-card',c.id,(c.brand||'Cartão')+' final '+c.last,'Cobrado na hora'])];
-    abre(TIPO[k][0]+(k==='subscribe'?' '+esc(p.name):''),'Antes de pagar, você confere e confirma o valor.',(p.report&&D.in_review?faixa('warning','A equipe do Grana ainda precisa ajustar os seus dados da B3. O relatório da declaração só sai depois disso.','','','Sua carteira está em revisão'):'')
-      +'<fieldset class="ds-escolhas ds-list"'+W()+'><legend>Forma de pagamento</legend><div class="ds-list-linhas">'+L.map((x,i)=>'<label class="ds-row" data-toca data-dois><input type="radio" name="forma" value="'+x[0]+'" data-cartao="'+esc(x[1])+'"'+(i?'':' checked')+'><i aria-hidden="true"></i><span class="ds-row-texto"><b>'+esc(x[2])+'</b><small>'+x[3]+'</small></span><em data-nota>'+R(p.price)+'</em></label>').join('')+'</div></fieldset>'
-      +(p.installments>1?'<div class="ds-campo" id="fPcaixa" hidden'+W()+'><label for="fP">Parcelas</label><div class="ds-campo-caixa" data-select><select id="fP">'+Array.from({length:p.installments},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'x de '+R(p.price/(i+1))+'</option>').join('')+'</select>'+I('abrir')+'</div></div>':'')+erroF,fecha,btn('Continuar','compra','primary')); parcelas()},
-  compra:async b=>{const i=F.querySelector('[name=forma]:checked'), cc=i.value==='credit-card', n=cc&&$('#fP')?+$('#fP').value:1, r=await age(b,'buy_plan',{kind:oferta[0],plan:oferta[1].id,method:i.value,card:i.dataset.cartao,installments:n},'Aguardando você…'); sujo=true;
-    if(!r) return; if(cc) return abre('Pagamento enviado','O plano muda aqui quando o Grana IR confirmar o pagamento.','',fim);
-    codigo(r.invoiceId?await GB.servico('invoice',{id:r.invoiceId}).catch(()=>null):null)},
-  cobranca:()=>{const b=D.billing; abre('Dados de cobrança','O Grana IR usa estes dados nas cobranças.',CAMPOS.map(([k,t,ac])=>'<div class="ds-campo"'+W()+'><label for="c_'+k+'">'+t+'</label><div class="ds-campo-caixa"><input type="text" id="c_'+k+'" maxlength="80" autocomplete="'+ac+'"'+(k==='zip'?' inputmode="numeric"':'')+' value="'+esc(b[k])+'"></div></div>').join('')+erroF,fecha,btn('Salvar','salvaCob','primary'))},
-  salvaCob:async b=>{const data=Object.fromEntries(CAMPOS.map(([k])=>[k,$('#c_'+k).value])); if(await age(b,'save_billing',{data},'Salvando…')){sujo=true; F.close()}},
-  copiar:b=>{const i=$('#fC'); i.focus(); i.select(); i.setSelectionRange(0,i.value.length); let ok=false; try{ok=document.execCommand('copy')}catch(x){} b.textContent=ok?'Copiado':'Selecione e copie'}});
-iniciar();
+const inclui=(p,k)=>p.perks.length?ui.mais('O que está incluso',html`<ul class="ds-fatos">${p.perks.map(x=>html`<li>${ui.icone(x.no?'fechar':'confirmar',21)}<span>${x.text}${x.note?html`<br><span class="gb-leg">${x.note}</span>`:''}</span></li>`)}</ul>`,k):'';
+const vende=(d,k,p)=>ui.cartao({titulo:k==='subscribe'?p.name:TIPO[k][0],
+  corpo:html`${k==='subscribe'?p.pitch?html`<p>${p.pitch}</p>`:'':html`<p>Plano ${p.name}</p>`}${ui.dinheiro(p.price)}
+    ${ui.nota((p.full>p.price?'De '+GB.reais(p.full)+'. ':'')+(p.cycle==='MONTHLY'?'Cobrado todo mês.':'Cobrado por ano'+(p.installments>1?', em até '+p.installments+' vezes no cartão.':'.')))}
+    ${k!=='renew'?inclui(p,k+p.id):d.plan.overdue?'':html`<p>Renovar agora soma um período ao fim do plano atual.</p>`}`,
+  acoes:[ui.botao(TIPO[k][1],'comprar',{k:k+' '+p.id,tipo:k==='renew'?'secondary':'primary'})]});
+function plano(d){const p=d.plan, meu=d.source==='INTERNAL'&&p.paid;
+  return ui.cartao({titulo:'Plano '+p.name,selo:p.overdue?ui.selo('Vencido','danger'):p.paid?ui.selo('Ativo','success'):'',
+    corpo:html`${p.paid&&p.until?html`<p>${p.overdue?'O pagamento da renovação está pendente. Renove para não perder o acesso.':'Ativo até '+ultimo(p.until)+'.'}</p>`:''}${FORA[d.source]?html`<p>${FORA[d.source]}</p>`:''}
+      ${meu?html`<p>A renovação automática está ${d.auto_renew?'ligada':'desligada'}.</p>`:''}${inclui(p,'plano')}`,
+    acoes:!meu?[]:[d.auto_renew?ui.botao('Cancelar assinatura','renova',{tipo:'text'}):ui.botao('Religar renovação','renova',{k:1})]})}
+function ofertas(d){const o=d.offers; if(o===null) return ui.faixa('warning','Não consegui ver as ofertas de plano agora.',{faz:'gb-reler',botao:'Carregar novamente'});
+  const L=o.subscribe||[], de=c=>L.filter(x=>(x.cycle==='MONTHLY')===(c==='MONTHLY')); if(L.length&&!de(ciclo).length) ciclo=ciclo==='ANNUAL'?'MONTHLY':'ANNUAL';
+  return [L.length?html`<h2>Escolha um plano</h2>`:'',de('ANNUAL').length&&de('MONTHLY').length?ui.segmentos('Período','ciclo',[['ANNUAL','Por ano'],['MONTHLY','Por mês']],ciclo):'',
+    de(ciclo).map(x=>vende(d,'subscribe',x)),['upgrade','test-drive','renew'].flatMap(k=>(o[k]||[]).map(x=>vende(d,k,x)))]}
+function cobranca(b){if(!b) return ui.cartao({titulo:'Dados de cobrança',corpo:html`<p>Não consegui ler os seus dados de cobrança agora.</p>`});
+  return ui.cartao({titulo:'Dados de cobrança',corpo:b.ready?ui.fatos([['Nome',b.name],['Endereço',[b.street,b.number,b.extra].filter(Boolean).join(', ')],['Bairro',b.district],['Cidade',[b.city,b.state].filter(Boolean).join(', ')],['CEP',b.zip.replace(/^(\d{5})-?(\d{3})$/,'$1-$2')]])
+    :html`<p>Faltam o seu nome e endereço. Sem eles, o Grana IR não gera cobrança.</p>`,acoes:[ui.botao(b.ready?'Alterar':'Preencher dados','cobranca',{tipo:b.ready?'secondary':'primary'})]})}
+const parte=(titulo,selo,corpo,...b)=>html`<div class="gb-pilha" data-caixa><div class="gb-topo"><h3>${titulo}</h3>${selo}</div>${corpo}${ui.acoes(...b)}</div>`;
+const cartoes=d=>ui.cartao({titulo:'Cartões',corpo:html`${d.cards.length?d.cards.map(c=>parte((c.brand||'Cartão')+' final '+c.last,c.best?ui.selo('Preferido','info'):'','',
+  c.best?'':ui.botao('Usar como preferido','cartao',{k:'prefer '+c.id}),ui.botao('Remover','cartao',{k:'remove '+c.id,tipo:'text'}))):html`<p>Nenhum cartão salvo.</p>`}
+  ${ui.nota('Para salvar um cartão novo, use '+SITE+'. O número do cartão nunca passa por aqui.')}`});
+const contador=L=>ui.cartao({titulo:'Contador',corpo:L===null?html`<p>Não consegui ver com quem você compartilha agora.</p>`
+  :L.length?L.map(x=>parte(x.name,ui.selo('Só leitura'),html`<p>Vê a sua carteira, o IR mensal e a declaração${x.since?' desde '+dia(x.since):''}. Não pode mudar nada.</p>`,ui.botao('Parar de compartilhar','escritorio',{k:'unlink '+x.code})))
+  :html`<p>Deixe o seu contador ver a carteira, o IR mensal e a declaração, sem poder mudar nada. Peça a ele o código do escritório.</p>${ui.campo({id:'cod',rotulo:'Código do escritório',max:12})}`,
+  acoes:L&&!L.length?[principal('Compartilhar','escritorio','link')]:[]});
+const perfil=d=>ui.cartao({titulo:'Perfil',corpo:html`${ui.fatos([['Nome',d.name],['E-mail',d.email]])}${ui.nota('Para mudar nome, e-mail ou senha, use '+SITE+'.')}`,
+  acoes:[ui.botao('Termos de uso','abrir',{k:'termos',tipo:'text'}),ui.botao('Política de privacidade','abrir',{k:'privacidade',tipo:'text'})]});
+function codigo(r){
+  if(!r||r.error||!r.code) return ui.folha({titulo:'Pix gerado',texto:r&&r.error&&r.error.message||'O código ainda não chegou. Repita o pedido em instantes: enquanto este Pix estiver aberto, o Grana IR mostra o mesmo.',botoes:[fechar()]});
+  ui.folha({titulo:'Pague via Pix',texto:'Pague no aplicativo do seu banco. O plano muda aqui quando o Grana IR confirmar.',corpo:html`${r.value==null?'':ui.dinheiro(r.value)}${ui.codigo({rotulo:'Pix copia e cola',valor:r.code,qr:r.qr})}`,botoes:[fechar(),principal('Copiar código','gb-copiar')]})}
+const noCartao=()=>(ui.escolhido('forma')||'').startsWith('credit-card'), parcelas=()=>{const e=document.querySelector('#parcelas'); if(e) e.hidden=!noCartao()};
+document.addEventListener('change',parcelas);
+const pag=GB.pagina({titulo:'Plano e conta', fonte:'account',
+  desenhar:d=>[plano(d),ofertas(d),cobranca(d.billing),cartoes(d),contador(d.offices),perfil(d)],
+  contexto:d=>({plano:d.plan.name,ativo_ate:ultimo(d.plan.until),renovacao_automatica:d.auto_renew,cobranca_preenchida:!!(d.billing&&d.billing.ready),cartoes:d.cards.length,contador:!!(d.offices&&d.offices.length)}),
+  acoes:{
+    abrir:(b,k)=>GB.abrir(k), ciclo:(b,k)=>{ciclo=k; pag.redesenhar()}, renova:(b,k)=>GB.fazer(b,'auto_renew',{on:!!k}),
+    cartao:(b,k)=>{const [action,id]=k.split(' '); return GB.fazer(b,'card',{action,id})},
+    escritorio:(b,k)=>{const [action,code]=k.split(' '); return GB.fazer(b,'office',{action,code:code||document.querySelector('#cod').value})},
+    comprar:(b,k)=>{const d=pag.dados, i=k.indexOf(' '), tipo=k.slice(0,i), p=(d.offers[tipo]||[]).find(x=>x.id===k.slice(i+1)), nao=fechar('Agora não'); if(!p) return; oferta=[tipo,p.id];
+      if(!d.billing||!d.billing.ready) return ui.folha({titulo:'Faltam seus dados de cobrança',texto:'O Grana IR precisa do seu nome e endereço para gerar a cobrança.',botoes:[nao,principal('Preencher dados','cobranca')]});
+      ui.folha({titulo:TIPO[tipo][0]+(tipo==='subscribe'?' '+p.name:''),texto:'Antes de pagar, você confere e confirma o valor.',botoes:[nao,principal('Continuar','compra')],
+        corpo:html`${p.report&&d.in_review?ui.faixa('warning','A equipe do Grana ainda precisa ajustar os seus dados da B3. O relatório da declaração só sai depois disso.',{titulo:'Sua carteira está em revisão'}):''}
+          ${ui.escolhas({nome:'forma',rotulo:'Forma de pagamento',itens:[{valor:'pix',titulo:'Pix',texto:'Você paga com o código, no seu banco',nota:GB.reais(p.price)},
+            ...d.cards.map(c=>({valor:'credit-card '+c.id,titulo:(c.brand||'Cartão')+' final '+c.last,texto:'Cobrado na hora',nota:GB.reais(p.price)}))]})}
+          ${p.installments>1?html`<div id="parcelas" hidden>${ui.campo({id:'fP',rotulo:'Parcelas',opcoes:Array.from({length:p.installments},(_,i)=>[i+1,(i+1)+'x de '+GB.reais(p.price/(i+1))])})}</div>`:''}`}); parcelas()},
+    compra:async b=>{const [method,card='']=ui.escolhido('forma').split(' '), n=document.querySelector('#fP'), r=await GB.fazer(b,'buy_plan',{kind:oferta[0],plan:oferta[1],method,card,installments:card&&n?+n.value:1},{indo:'Aguardando você…'});
+      if(!r) return; if(card) return ui.folha({titulo:'Pagamento enviado',texto:'O plano muda aqui quando o Grana IR confirmar o pagamento.',botoes:[fechar()]});
+      codigo(r.invoiceId?await GB.servico('invoice',{id:r.invoiceId}).catch(()=>null):null)},
+    cobranca:()=>{const c=pag.dados.billing; if(c) ui.folha({titulo:'Dados de cobrança',texto:'O Grana IR usa estes dados nas cobranças.',botoes:[fechar('Agora não'),principal('Salvar','salvar')],
+      corpo:CAMPOS.map(([k,rotulo,preenche])=>ui.campo({id:'c_'+k,rotulo,valor:c[k],max:80,preenche,modo:k==='zip'?'numeric':''}))})},
+    salvar:async b=>{const data=Object.fromEntries(CAMPOS.map(([k])=>[k,document.querySelector('#c_'+k).value])); if(await GB.fazer(b,'save_billing',{data},{indo:'Salvando…'})) ui.fecharFolha()}}});
 </script>

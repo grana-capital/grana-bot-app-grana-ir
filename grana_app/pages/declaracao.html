@@ -1,141 +1,48 @@
-<!-- gb:ds pecas=Icon,IconButton,Button,Card,MoneyValue,DescriptionList,ListGroup,StatusTag,Banner,EmptyState,Skeleton,Header,BottomSheet,RadioGroup,TextField icones=interface -->
-<style>
-/* shared:start (same block in every page) */
-/* only where things go: color, type and corners come from the design system pieces */
-.gb-vivo:not(.velho){display:none}
-html:has(.ir),html:has(.ir) body.gb{background:var(--ds-background)}
-.ir :is(ul,ol){margin:0;padding-left:0}.ir .ds-row b{overflow-wrap:normal}
-.ir,.ir-pilha{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);align-content:start}
-.ir{max-width:1200px;margin:0 auto}.ir[data-ler]{max-width:720px}
-.ir section{margin-top:0}.ir p+p{margin-top:0}
-.ir h2{margin:0;font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
-.ir h3{margin:0;font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large);color:var(--ds-text)}
-.ir .ir-bom{color:var(--ds-text-success)}.ir .ir-mal{color:var(--ds-text-danger)}.ir .ir-at{color:var(--ds-text-warning)}
-.ir .ir-leg{font:var(--ds-type-body-small);letter-spacing:var(--ds-tracking-body-small);color:var(--ds-text-subtlest)}
-.ir #fE:empty,.ir #fR:empty{display:none}
-.ir-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-8) var(--ds-space-12)}
-.ir-acoes{display:flex;flex-direction:column;gap:var(--ds-space-8)}
-.ir-faixa{display:flex;gap:var(--ds-space-8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--gb-margem));padding:var(--ds-space-6) var(--gb-margem)}
-.ir-dois{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16)}.ir-dois>.ds-card>.ir-acoes:last-child{margin-top:auto}
-.ir-linhas>*+*{border-top:var(--ds-stroke-thin) solid var(--ds-border-subtle)}
-.ir summary{cursor:pointer;list-style:none}.ir summary::-webkit-details-marker{display:none}
-.ir-seta{display:inline-flex;flex:none;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
-.ir details[open]>summary>.ir-seta{transform:rotate(180deg)}
-.ir-dentro{padding:0 var(--ds-space-16) var(--ds-space-16)}
-.ir-mais>summary{display:flex;align-items:center;gap:var(--ds-space-6);min-height:44px;font:var(--ds-type-label-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text)}
-.ir-mais>div{display:grid;gap:var(--ds-space-12);padding-top:var(--ds-space-8);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtle)}
-.ir-janela{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ds-text)}.ir-janela::backdrop{background:none}
-@media(min-width:840px){.ir-acoes{flex-direction:row;flex-wrap:wrap}.ir-faixa{flex-wrap:wrap;margin:0;padding:0}.ir-dois{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.ir-seta{transition:none}}
-/* shared:end */
-.ir-qr{display:block;width:200px;height:200px;margin:0 auto;padding:var(--ds-space-12);background:#fff;image-rendering:pixelated}
-</style>
-<div class="ds ir" data-ler>
-<div class="ds-titulo"><div><h1>Declaração</h1></div></div>
-<div id="corpo" class="ir-pilha"></div>
-<dialog id="folha" class="ir-janela" aria-modal="true" aria-labelledby="fT"></dialog>
-</div>
+<!-- gb:pagina -->
 <script>
-/* shared:start (same block in every page) */
-const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), R=v=>v==null?'Em revisão':GB.reais(v), SITE='web.grana.capital';
-const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', dmy=s=>s?dm(s)+'/'+s.slice(0,4):'A definir', P=(v,d=1)=>v==null?'—':GB.pct(v*100,d);
-const mesNome=(m,ano)=>{const [y,n]=m.split('-'), t=new Date(+y,+n-1,1).toLocaleDateString('pt-BR',{month:'long'}); return ano?t[0].toUpperCase()+t.slice(1)+' de '+y:t};
-/* Design system pieces. W(): on a computer they take mouse sizes */
-const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'', IC=(window.GB_ICONES||{}).interface||{};
-const I=(n,s=20)=>`<span class="ds-icon" aria-hidden="true" style="width:${s}px;height:${s}px">${IC[n]||''}</span>`, SETA=`<span class="ir-seta">${I('abrir',16)}</span>`;
-const btn=(t,d,v='secondary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block${W()} data-do="${d}" ${x}>${t}</button>`;
-const acoes=(...b)=>`<div class="ir-acoes">${b.join('')}</div>`, tag=(t,tom='neutral')=>`<span class="ds-tag" data-tone="${tom}">${esc(t)}</span>`;
-const card=(h,x='')=>`<section class="ds-card" data-padding="md" ${x}>${h}</section>`, topo=(a,b)=>`<div class="ir-topo"><h2>${a}</h2>${b||''}</div>`;
-const din=(v,t='')=>`<span class="ds-money"${t?` data-size="${t}"`:''}>${R(v)}</span>`;
-const fatos=a=>`<dl class="ds-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd class="ds-num">${v}</dd></div>`).join('')}</dl>`;
-const mais=(t,h)=>`<details class="ir-mais"><summary>${t}${SETA}</summary><div>${h}</div></details>`;
-const chip=(t,d,k,on,x='')=>`<button type="button" class="ds-chip" data-size="sm"${W()} data-do="${d}" data-k="${esc(k)}" aria-pressed="${!!on}" ${x}><span>${esc(t)}</span></button>`;
-const seg=(r,d,ops,v)=>`<div class="ds-seg" role="radiogroup" aria-label="${r}"${W()} style="--n:${ops.length};--i:${ops.findIndex(o=>o[0]===v)}">${ops.map(([k,t])=>`<button type="button" role="radio" aria-checked="${k===v}" tabindex="${k===v?0:-1}" data-do="${d}" data-k="${k}">${t}</button>`).join('')}</div>`;
-const campoBusca=(t,v)=>`<div class="ds-busca" role="search"${W()}>${I('buscar')}<input type="search" id="busca" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></div>`;
-const faixa=(tom,t,d,b,tit)=>`<aside class="ds-banner" data-tone="${tom}" role="status">${I({warning:'atencao',danger:'erro',success:'concluido'}[tom]||'informacao')}<div>${tit?`<b>${tit}</b>`:''}<p>${t}</p>${d?`<button type="button" class="ds-banner-acao" data-do="${d}">${b}</button>`:''}</div></aside>`;
-const bloco=(t,p,b,ic='informacao')=>`<section class="ds-vazio"><span>${I(ic,26)}</span><h2>${esc(t)}</h2><p>${esc(p)}</p>${b||''}</section>`;
-const CARREGA=`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando…</span><div class="ir-pilha" aria-hidden="true"><span class="ds-skeleton" data-shape="block" style="width:100%;height:150px"></span><span class="ds-skeleton" data-shape="block" style="width:100%;height:220px"></span></div></div>`;
-const REDO=btn('Carregar novamente','reler').replace(' data-block','');
-/* What stops the page before its own content: no account, or B3 data not there yet. '' = go on. */
-let parada=d=>{
-  if(d.connected===false) return bloco('Conecte o seu Grana IR','Autorize o acesso em Apps → Grana IR.',btn('Abrir Apps','apps','primary').replace(' data-block',''),'link');
-  if(d.b3===null) return bloco('Falta vincular a B3','A sua conta do Grana IR ainda não está ligada à B3. Vincule para o Grana IR importar os seus investimentos.',btn('Vincular a B3','b3','primary').replace(' data-block',''),'link');
-  if(d.b3==='loading') return bloco('Sincronizando…','O Grana IR está buscando os seus dados na B3. Isso pode levar alguns minutos.',REDO,'atualizar');
-  if(d.b3==='failed') return bloco('A B3 não respondeu ao Grana IR','Tente de novo mais tarde em '+SITE+'.',REDO,'erro');
-  if(d.error) return bloco('Tivemos um problema ao exibir seus dados',d.error.message||'',REDO,'erro');
-  return ''};
-/* one notice at a time: the most serious first */
-const avisos=d=>d.b3_expired?faixa('warning','A permissão da B3 venceu e os números podem estar velhos.','b3','Renovar a permissão')
-  :d.setup_incomplete?faixa('warning','Ainda falta um passo para você ter a sua Carteira totalmente configurada.','configurar','Continuar configuração','Configuração de Carteira')
-  :d.b3_late?faixa('info','Instabilidade na B3: dados serão atualizados assim que normalizar.'):'';
-const trava=(b,on,t)=>{b.disabled=on; b.toggleAttribute('data-off',on); if(t!=null) b.textContent=t};
-const erroF='<p id="fE" class="ir-mal" role="alert"></p>', diz=t=>{const e=$('#fE'); if(e) e.textContent=t||''};
-/* Runs an action; what changes the account is confirmed by the person outside this page. null = did not happen, already explained */
-async function age(b,nome,params,indo){const t=b.textContent; trava(b,true,indo||'Aguarde…'); diz(''); let r;
-  try{r=await GB.acao(nome,params)}catch(x){r={error:{message:x.message}}}
-  if(b.isConnected) trava(b,false,t);
-  if(!r||r.error||r.connected===false){diz(r&&r.error&&r.error.message||'Conecte a conta de novo em Apps.'); return null} return r}
-const DO={apps:()=>GB.ir('#apps'),b3:()=>GB.ir('b3'),configurar:()=>GB.ir('configurar'),conta:()=>GB.ir('conta'),reler:()=>{$('#corpo').innerHTML=CARREGA; ler()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-do]'); if(b&&b.tagName!=='SELECT'&&DO[b.dataset.do]) DO[b.dataset.do](b)});
-document.addEventListener('keydown',e=>{const s=e.target.closest&&e.target.closest('.ds-seg'), n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if(!s||!n) return; e.preventDefault(); const L=[...s.children], b=L[(L.indexOf(e.target)+n+L.length)%L.length], q=`[data-do="${b.dataset.do}"][data-k="${b.dataset.k}"]`; b.click(); const x=$(q); if(x) x.focus()});
-const aVista=()=>document.querySelectorAll('.ir-faixa').forEach(x=>{const b=x.querySelector('[aria-pressed=true]'); if(!b) return; const r=b.getBoundingClientRect(), q=x.getBoundingClientRect(); if(r.left<q.left+16||r.right>q.right-16) x.scrollLeft+=r.left-q.left-(q.width-r.width)/2});
-new MutationObserver(aVista).observe($('#corpo'),{childList:true});
-let D=null, visto='';
-let buscar=()=>GB.servico(FONTE).then(d=>{if(!d||typeof d!=='object') throw new Error('app'); return d});
-const mostrar=d=>{D=d; visto=JSON.stringify(d); const p=parada(d); $('#corpo').innerHTML=p; if(p) GB.contexto({conectado:d.connected!==false,b3:d.b3,erro:d.error&&d.error.message}); else desenhar()};
-const falhou=()=>{if(D) return; $('#corpo').innerHTML=bloco('Não consegui falar com o app agora','Espere um instante e tente de novo.',REDO,'sem-internet'); GB.contexto({erro:'a página não conseguiu falar com o app'})};
-const ler=()=>buscar().then(mostrar,()=>{D=null; falhou()});
-let largo=LARGO(); addEventListener('resize',()=>{if(largo===LARGO()) return; largo=LARGO(); if(D&&!parada(D)&&![...document.querySelectorAll('.ds-campo input')].some(i=>i.value)) desenhar()});
-const iniciar=()=>{$('#corpo').innerHTML=CARREGA; GB.aoEsconderValores(()=>{if(D&&!parada(D)) desenhar()}); GB.aoMostrar(async()=>{const d=await buscar(); return JSON.stringify(d)===visto?null:()=>mostrar(d)},{falhou}); ler()};
-/* shared:end */
-const ANOS=[2024,2025,2026], FONTE='tax_return', ST={unavailable:['Ainda não liberada','neutral'],locked:['Sem acesso','neutral'],unlocked:['Disponível','success']};
-const est=y=>{const s=y.asked?['Relatório enviado','success']:y.status==='locked'&&D.credits>0?['Usa 1 crédito','info']:ST[y.status]||[y.status||'','neutral']; return s[0]?tag(s[0],s[1]):''};
-const erroP='<p class="ir-mal" data-erro role="alert"></p>';
-const pend=(t,p,d)=>'<'+(d?'button type="button" data-toca data-do="'+d+'"':'div')+' class="ds-row" data-tone="default" data-dois><span class="ds-row-texto"><b>'+t+'</b><small>'+p+'</small></span>'+(d?I('avancar',16):'')+'</'+(d?'button':'div')+'>';
+const {html,ui}=GB, ANOS=[2024,2025,2026], ST={unavailable:['Ainda não liberada'],locked:['Sem acesso'],unlocked:['Disponível','success']};
+const fechar=(t='Fechar')=>ui.botao(t,'gb-fechar',{tipo:'text'}), principal=(t,faz,k)=>ui.botao(t,faz,{k,tipo:'primary'});
+const estado=(d,y)=>ui.selo(...(y.asked?['Relatório enviado','success']:y.status==='locked'&&d.credits>0?['Usa 1 crédito','info']:ST[y.status]||[y.status]));
+const preenche=y=>y.prefilled&&y.status!=='unavailable'&&ANOS.includes(+y.year);
 /* what this year's report needs now, in the order Grana IR checks it */
-function relatorio(y){const k='data-k="'+esc(y.year)+'"';
-  if(!y.copy_paste) return '<p>Não disponível para este ano.</p>';
-  if(y.status==='unavailable') return '<p>Ainda não liberado. Previsão: março.</p>';
-  if(y.ready==null) return '<p>Não consegui conferir a situação deste relatório agora.</p>'+acoes(btn('Carregar novamente','reler'));
-  if(y.asked) return '<p>O relatório foi para o seu e-mail. Para abrir, use a senha.</p>'+erroP+acoes(btn('Ver a senha','senha','primary'),y.ready?btn('Reenviar relatório','pedir','secondary',k):'');
-  if(!y.ready) return '<p>Há pendências na sua carteira. Quando elas forem resolvidas, dá para pedir o relatório.</p>';
-  if(y.free||D.credits>0) return '<p>'+(y.free?'Este ano já está liberado: o pedido não usa crédito.':'O pedido usa 1 crédito.')+' O relatório chega por e-mail.</p>'+erroP+acoes(btn('Pedir relatório','pedir','primary',k));
-  return '<p>Você precisa de 1 crédito para este ano.</p>'+acoes(btn('Comprar crédito','comprar','primary'))}
-function desenhar(){
-  const a=D.current, p=D.pending, fora=a.status==='unavailable', falta=p.setup&&!(D.setup_incomplete&&!D.b3_expired), abertos=[...document.querySelectorAll('details[data-ano][open]')].map(x=>x.dataset.ano); let h=avisos(D)
-    +card(topo('Declaração '+esc(a.year||''),est(a))+(a.subtitle?'<p>'+esc(a.subtitle)+'</p>':'')+(D.credits!=null?fatos([['Créditos',esc(D.credits)]]):''));
-  if(p.setup||p.review) h+='<section class="ds-list" data-tone="card"><header><h3>Pendências</h3></header><div class="ds-list-linhas">'+(falta||!p.review?pend('Configuração de Carteira','Falta configurar a carteira antes de declarar.','configurar'):'')+(p.review?pend('Carteira em revisão','Os dados da B3 precisam de um ajuste da equipe do Grana antes de gerar a declaração.'):'')+'</div></section>';
-  h+='<div class="ir-dois">'+card('<h2>Relatório Copia & Cola</h2><p>Um tutorial com todos os seus dados para copiar e colar no Programa da Receita.</p>'+relatorio(a))
-    +card('<h2>Preenchimento Automático</h2><p>Importe automaticamente seus dados para o Programa da Receita. Use no computador em que ele está instalado.</p>'+(a.prefilled&&!fora&&ANOS.includes(+a.year)?'<p class="ir-leg">Abre o Grana IR em outra aba. Lá, pode ser preciso entrar na sua conta.</p>'+acoes(btn('Abrir o preenchimento','link','secondary','data-k="'+esc(a.year)+'"')):'<p data-legenda>'+(fora?'Ainda não liberado. Previsão: março.':'Não disponível para este ano.')+'</p>'))+'</div>';
-  if(D.previous.length) h+='<section class="ds-list" data-tone="card"><header><h3>Anos anteriores</h3></header><div class="ds-list-linhas ir-linhas">'+D.previous.map(y=>'<details data-ano="'+esc(y.year)+'"'+(abertos.includes(String(y.year))?' open':'')+'><summary class="ds-row" data-tone="default" data-dois data-toca><span class="ds-row-texto"><b>'+esc(y.title||y.year)+'</b><small>'+esc(y.subtitle)+'</small></span>'+est(y)+SETA+'</summary><div class="ir-dentro ir-pilha" data-caixa>'+relatorio(y)+(y.prefilled&&y.status!=='unavailable'&&ANOS.includes(+y.year)?acoes(btn('Abrir o preenchimento automático','link','text','data-k="'+esc(y.year)+'"')):'')+'</div></details>').join('')+'</div></section>';
-  $('#corpo').innerHTML=h; GB.contexto(D)}
-const F=$('#folha'), abre=(t,p,meio,...b)=>{F.innerHTML='<div class="ds-folha-fundo"'+W()+'><div class="ds-folha" data-camada><i></i><header><div><h2 id="fT">'+t+'</h2><p>'+p+'</p></div></header>'+(meio?'<div class="ds-folha-meio">'+meio+'</div>':'')+'<footer>'+b.join('')+'</footer></div></div>'; if(!F.open) F.showModal()};
-F.addEventListener('mousedown',e=>{if(e.target.classList.contains('ds-folha-fundo')) F.close()});
-const recarrega=async()=>{D=null; await ler()}, perto=(b,x)=>{const c=b.closest('[data-caixa],.ds-card'), e=c&&c.querySelector('[data-erro]'); if(e) e.textContent=x||''};
-let sujo=false; F.addEventListener('close',()=>{if(sujo){sujo=false; recarrega()}});
-/* the action's own window is outside this page, so there is nothing to ask here first */
-async function direto(b,nome,params){perto(b); const e=document.createElement('p'); e.id='fE'; e.hidden=true; F.prepend(e); const r=await age(b,nome,params), x=e.textContent; e.remove(); if(!r) perto(b,x); return r}
-const fecha=btn('Agora não','fechar','text'), fim=btn('Fechar','fechar','text');
-const campo=(t,v)=>'<div class="ds-campo"'+W()+'><label for="fC">'+t+'</label><div class="ds-campo-caixa"><input type="text" id="fC" readonly value="'+esc(v)+'"></div></div>';
-function codigo(r){const qr=/^[A-Za-z0-9+/=]{20,}$/.test(r&&r.qr||''), pix=r&&r.method==='pix';
-  if(!r||r.error||!r.code) return abre('Código de pagamento',esc(r&&r.error&&r.error.message||'O código ainda não chegou. Feche e toque em Comprar crédito para ver de novo.'),'',fim);
-  abre(pix?'Pague via Pix':'Boleto gerado','Pague no aplicativo do seu banco. O crédito aparece aqui quando o Grana IR confirmar.',(r.value==null?'':din(r.value))+(pix&&qr?'<img class="ir-qr" alt="QR code do Pix" src="data:image/png;base64,'+r.qr+'">':'')+campo(pix?'Pix copia e cola':'Linha digitável',r.code),fim,btn('Copiar código','copiar','primary'))}
-const opcoes=()=>GB.servico('credit_options').catch(()=>null);
-Object.assign(DO,{fechar:()=>F.close(),
-  link:b=>GB.abrir('declaracao_'+b.dataset.k),
-  pedir:async b=>{const ano=+b.dataset.k; if(await direto(b,'request_report',{year:ano})){sujo=true; abre('Relatório a caminho','O relatório da declaração '+ano+' chega em alguns instantes no seu e-mail. Para abrir, use a senha.','',fim,btn('Ver a senha','senha','primary'))}},
-  senha:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await GB.servico('report_password').catch(()=>null); if(b.isConnected) trava(b,false,n);
-    if(r&&r.password) abre('Senha do relatório','Use para abrir o arquivo que chegou no seu e-mail.',campo('Senha',r.password),fim,btn('Copiar senha','copiar','primary')); else abre('Senha do relatório',esc(r&&r.error&&r.error.message||'Não consegui buscar a senha agora. Tente de novo em instantes.'),'',fim)},
-  comprar:async b=>{const n=b.textContent; trava(b,true,'Buscando…'); const r=await opcoes(); if(b.isConnected) trava(b,false,n);
-    if(!r||r.error||r.connected===false) return abre('Comprar crédito',esc(r&&r.error&&r.error.message||'Não consegui buscar o preço agora. Tente de novo em instantes.'),'',fecha);
-    if(r.open){sujo=true; return codigo(r.open)}
-    if(!r.allowed) return abre('Crédito avulso indisponível','O seu plano no Grana IR não permite comprar um crédito avulso agora.','',fecha,btn('Ver planos','conta','primary'));
-    if(!r.billing) return abre('Faltam seus dados de cobrança','A cobrança precisa do seu nome e endereço.','',fecha,btn('Preencher dados','conta','primary'));
-    const L=[['pix','','Pix','Você paga com o código, no seu banco'],...r.cards.map(c=>['credit-card',c.id,(c.brand||'Cartão')+' final '+c.last,'Cobrado na hora, em uma vez'])];
-    abre('Comprar 1 crédito de declaração','Vale para o relatório de um ano. Antes de gerar, você confere e confirma o valor.','<fieldset class="ds-escolhas ds-list"'+W()+'><legend>Forma de pagamento</legend><div class="ds-list-linhas">'+L.map((x,i)=>'<label class="ds-row" data-toca data-dois><input type="radio" name="forma" value="'+x[0]+'" data-cartao="'+esc(x[1])+'"'+(i?'':' checked')+'><i aria-hidden="true"></i><span class="ds-row-texto"><b>'+esc(x[2])+'</b><small>'+x[3]+'</small></span><em data-nota>'+R(r.price)+'</em></label>').join('')+'</div></fieldset>'+erroF,fecha,btn('Continuar','compra','primary'))},
-  compra:async b=>{const i=F.querySelector('[name=forma]:checked'), r=await age(b,'buy_credit',{method:i.value,card:i.dataset.cartao},'Aguardando você…'); sujo=true;
-    if(!r) return; if(r.code) return codigo(r); if(i.value==='credit-card') return abre('Pagamento enviado','O crédito aparece aqui quando o Grana IR confirmar o pagamento.','',fim);
-    const o=await opcoes(); codigo(o&&o.open||o)},
-  copiar:b=>{const i=$('#fC'); i.focus(); i.select(); i.setSelectionRange(0,i.value.length); let ok=false; try{ok=document.execCommand('copy')}catch(x){} b.textContent=ok?'Copiado':'Selecione e copie'}});
-iniciar();
+function relatorio(d,y){
+  if(!y.copy_paste) return html`<p>Não disponível para este ano.</p>`;
+  if(y.status==='unavailable') return html`<p>Ainda não liberado. Previsão: março.</p>`;
+  if(y.ready==null) return html`<p>Não consegui conferir a situação deste relatório agora.</p>${ui.acoes(ui.botao('Carregar novamente','gb-reler'))}`;
+  if(y.asked) return html`<p>O relatório foi para o seu e-mail. Para abrir, use a senha.</p>${ui.acoes(principal('Ver a senha','senha'),y.ready?ui.botao('Reenviar relatório','pedir',{k:y.year}):'')}`;
+  if(!y.ready) return html`<p>Há pendências na sua carteira. Quando elas forem resolvidas, dá para pedir o relatório.</p>`;
+  if(y.free||d.credits>0) return html`<p>${y.free?'Este ano já está liberado: o pedido não usa crédito.':'O pedido usa 1 crédito.'} O relatório chega por e-mail.</p>${ui.acoes(principal('Pedir relatório','pedir',y.year))}`;
+  return html`<p>Você precisa de 1 crédito para este ano.</p>${ui.acoes(principal('Comprar crédito','comprar'))}`}
+function desenhar(d){
+  const a=d.current, p=d.pending, avisada=d.setup_incomplete&&!d.b3_expired;
+  const falta=[(p.setup&&!avisada||p.setup&&!p.review)&&{titulo:'Configuração de Carteira',texto:'Falta configurar a carteira antes de declarar.',faz:'gb-ir',k:'configurar'},
+    p.review&&{titulo:'Carteira em revisão',texto:'Os dados da B3 precisam de um ajuste da equipe do Grana antes de gerar a declaração.'}].filter(Boolean);
+  return [ui.aviso(d.notice),
+    ui.cartao({titulo:'Declaração '+(a.year||''),selo:estado(d,a),corpo:html`${a.subtitle?html`<p>${a.subtitle}</p>`:''}${d.credits==null?'':ui.fatos([['Créditos',d.credits]])}`}),
+    falta.length?ui.lista({titulo:'Pendências',itens:falta}):'',
+    ui.grade(
+      ui.cartao({titulo:'Relatório Copia & Cola',corpo:html`<p>Um tutorial com todos os seus dados para copiar e colar no Programa da Receita.</p>${relatorio(d,a)}`}),
+      ui.cartao({titulo:'Preenchimento Automático',corpo:html`<p>Importe automaticamente seus dados para o Programa da Receita. Use no computador em que ele está instalado.</p>
+        ${ui.nota(preenche(a)?'Abre o Grana IR em outra aba. Lá, pode ser preciso entrar na sua conta.':a.status==='unavailable'?'Ainda não liberado. Previsão: março.':'Não disponível para este ano.')}`,
+        acoes:preenche(a)?[ui.botao('Abrir o preenchimento','link',{k:a.year})]:[]})),
+    d.previous.length?ui.lista({titulo:'Anos anteriores',itens:d.previous.map(y=>({titulo:y.title||y.year,texto:y.subtitle,valor:estado(d,y),abre:y.year,
+      dentro:html`${relatorio(d,y)}${preenche(y)?ui.acoes(ui.botao('Abrir o preenchimento automático','link',{k:y.year,tipo:'text'})):''}`}))}):'']}
+function codigo(r){const pix=r&&r.method==='pix';
+  if(!r||r.error||!r.code) return ui.folha({titulo:'Código de pagamento',texto:r&&r.error&&r.error.message||'O código ainda não chegou. Feche e toque em Comprar crédito para ver de novo.',botoes:[fechar()],reler:true});
+  ui.folha({titulo:pix?'Pague via Pix':'Boleto gerado',texto:'Pague no aplicativo do seu banco. O crédito aparece aqui quando o Grana IR confirmar.',reler:true,
+    corpo:html`${r.value==null?'':ui.dinheiro(r.value)}${ui.codigo({rotulo:pix?'Pix copia e cola':'Linha digitável',valor:r.code,qr:pix?r.qr:''})}`,botoes:[fechar(),principal('Copiar código','gb-copiar')]})}
+GB.pagina({titulo:'Declaração', fonte:'tax_return', desenhar, acoes:{
+  link:(b,k)=>GB.abrir('declaracao_'+k),
+  pedir:async(b,k)=>{if(await GB.fazer(b,'request_report',{year:+k})) ui.folha({titulo:'Relatório a caminho',texto:'O relatório da declaração '+k+' chega em alguns instantes no seu e-mail. Para abrir, use a senha.',botoes:[fechar(),principal('Ver a senha','senha')]})},
+  senha:async b=>{const r=await GB.buscar(b,'report_password'); if(r) ui.folha({titulo:'Senha do relatório',texto:'Use para abrir o arquivo que chegou no seu e-mail.',corpo:ui.codigo({rotulo:'Senha',valor:r.password}),botoes:[fechar(),principal('Copiar senha','gb-copiar')]})},
+  comprar:async b=>{const r=await GB.buscar(b,'credit_options'), nao=fechar('Agora não'); if(!r) return; if(r.open) return codigo(r.open);
+    if(!r.allowed) return ui.folha({titulo:'Crédito avulso indisponível',texto:'O seu plano no Grana IR não permite comprar um crédito avulso agora.',botoes:[nao,principal('Ver planos','gb-ir','conta')]});
+    if(!r.billing) return ui.folha({titulo:'Faltam seus dados de cobrança',texto:'A cobrança precisa do seu nome e endereço.',botoes:[nao,principal('Preencher dados','gb-ir','conta')]});
+    ui.folha({titulo:'Comprar 1 crédito de declaração',texto:'Vale para o relatório de um ano. Antes de gerar, você confere e confirma o valor.',botoes:[nao,principal('Continuar','compra')],
+      corpo:ui.escolhas({nome:'forma',rotulo:'Forma de pagamento',itens:[{valor:'pix',titulo:'Pix',texto:'Você paga com o código, no seu banco',nota:GB.reais(r.price)},
+        ...r.cards.map(c=>({valor:'credit-card '+c.id,titulo:(c.brand||'Cartão')+' final '+c.last,texto:'Cobrado na hora, em uma vez',nota:GB.reais(r.price)}))]})})},
+  compra:async b=>{const [method,card='']=ui.escolhido('forma').split(' '), r=await GB.fazer(b,'buy_credit',{method,card},{indo:'Aguardando você…'}); if(!r) return;
+    if(r.code) return codigo(r);
+    if(card) return ui.folha({titulo:'Pagamento enviado',texto:'O crédito aparece aqui quando o Grana IR confirmar o pagamento.',botoes:[fechar()]});
+    const o=await GB.servico('credit_options').catch(()=>null); codigo(o&&o.open||o)}}});
 </script>
