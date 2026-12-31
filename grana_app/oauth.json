@@ -1,0 +1,334 @@
+{
+ "read": [
+  "/onboarding/status",
+  "/api/engine/statuses",
+  "/v2/portfolio",
+  "/api/engine/portfolio/positions/current",
+  "/api/engine/portfolio/provisions/summary",
+  "/api/engine/portfolio/provisions/received/20\\d{2}-(?:0[1-9]|1[0-2])",
+  "/bff/income-tax/monthly",
+  "/bff/income-tax/events/20\\d{2}-(?:0[1-9]|1[0-2])",
+  "/tax-return",
+  "/tax-returns",
+  "/api/engine/portfolio/selectable-year-initial-setup",
+  "/api/engine/portfolio/selectable-year-initial-setup/(?:positions-snapshot|loss|intermediate-positions)\\?year=20\\d{2}",
+  "/bff/income-tax/portfolio-cutoff-history\\?year=20\\d{2}",
+  "/invoice/[0-9a-f]{24}",
+  "/payment-info",
+  "/darf-receipt/[0-9a-f]{24}",
+  "/notifications\\?limit=20(?:&status=(?:unread|read))?(?:&cursor=[A-Za-z0-9_%.-]{1,300})?",
+  "/user",
+  "/tax-return/requirements\\?submissionYears=20\\d{2}(?:,20\\d{2}){0,9}",
+  "/tax-return/report-password",
+  "/bff/subscriptions/actions/customer",
+  "/bff/subscriptions/actions/lead",
+  "/api/external-manager-link/status",
+  "/api/external-manager-link/lookup\\?code=[A-Fa-f0-9]{6,12}"
+ ],
+ "free": [
+  ["POST", "/invoice/list"],
+  ["POST", "/api/engine/onboarding-web-eligibility-check"],
+  ["POST", "/api/engine/b3/authorization-check"],
+  ["PATCH", "/notifications/[0-9a-f]{24}/(?:read|unread)"],
+  ["POST", "/notifications/read-all"]
+ ],
+ "confirm": [
+  {
+   "method": "POST",
+   "path": "/bff/trigger-web-onboarding",
+   "title": "Buscar os seus dados na B3?",
+   "text": "O Grana IR grava este CPF na sua conta e começa a importar os seus investimentos. Depois, o CPF não pode ser trocado por aqui.",
+   "button": "Buscar meus dados",
+   "lines": [["CPF", "cpf", "cpf"]]
+  },
+  {
+   "method": "POST",
+   "path": "/api/engine/portfolio/selectable-year-initial-setup/loss",
+   "title": "Salvar os prejuízos acumulados?",
+   "text": "Se a configuração já foi confirmada, o Grana IR recalcula os seus impostos com estes valores.",
+   "button": "Salvar prejuízos",
+   "lines": [["Cálculo a partir de", "reference_year", "year"], ["Operações comuns", "loss.swing_trade_loss", "money0"], ["Day trade", "loss.day_trade_loss", "money0"], ["FII/Fiagro", "loss.reit_loss", "money0"]]
+  },
+  {
+   "method": "POST",
+   "path": "/api/engine/portfolio/selectable-year-initial-setup/positions-snapshot",
+   "title": "Salvar os preços médios?",
+   "text": "Se a configuração já foi confirmada, o Grana IR recalcula os seus impostos com estes valores.",
+   "button": "Salvar preços",
+   "lines": [["Cálculo a partir de", "reference_year", "year"]],
+   "list": {"field": "positions", "name": "equity_id", "value": "price", "type": "money0", "hidden": ["broker_id"]}
+  },
+  {
+   "method": "POST",
+   "path": "/api/engine/portfolio/selectable-year-initial-setup/intermediate-positions",
+   "title": "Salvar os valores de aquisição?",
+   "text": "Se a configuração já foi confirmada, o Grana IR recalcula os seus impostos com estes valores.",
+   "button": "Salvar valores",
+   "lines": [["Cálculo a partir de", "reference_year", "year"]],
+   "list": {"field": "positions", "name": "equity_id", "value": "price", "type": "money0", "date": "date", "hidden": ["broker_id"]}
+  },
+  {
+   "method": "POST",
+   "path": "/api/engine/portfolio/selectable-year-initial-setup",
+   "title": "Confirmar a configuração da carteira?",
+   "text": "O ano de início só pode ser definido uma vez. Impostos e declarações que você já fez podem ficar diferentes dos recalculados.",
+   "button": "Confirmar configuração",
+   "lines": [["Cálculo a partir de", "portfolio_start_year", "year"]]
+  },
+  {
+   "method": "POST",
+   "path": "/api/engine/portfolio/reconciliation/request-review",
+   "title": "Pedir a revisão da carteira?",
+   "text": "A equipe do Grana IR recebe o pedido e avisa quando a revisão terminar.",
+   "button": "Pedir revisão"
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/charge/informed-payment",
+   "title": "Informar este DARF como pago?",
+   "text": "O mês deixa de aparecer como pendente no Grana IR. Se houver uma cobrança aberta, ela é cancelada.",
+   "button": "Informar pagamento",
+   "lines": [["Mês", "payments.0.referenceMonth", "month"], ["Valor pago", "payments.0.amount", "money", "O calculado pelo Grana IR"]]
+  },
+  {
+   "method": "DELETE",
+   "path": "/income-tax/charge/informed-payment/(?P<mes>20\\d{2}-(?:0[1-9]|1[0-2]))",
+   "title": "Remover o pagamento informado?",
+   "text": "O mês volta a aparecer como pendente no Grana IR.",
+   "button": "Remover pagamento",
+   "lines": [["Mês", "path.mes", "month"]]
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/charge",
+   "when": {"paymentMethod": "pix"},
+   "title": "Gerar o Pix deste DARF?",
+   "text": "O Grana IR cria a cobrança. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "lines": [["Mês", "referenceMonth", "month"], ["Forma de pagamento", "paymentMethod", {"pix": "Pix"}]],
+   "reads": [{"path": "/bff/income-tax/monthly", "lines": [["Valor", "monthlyIncomeTax.{referenceMonth}.charge.value", "money"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/charge",
+   "when": {"paymentMethod": "bank-slip"},
+   "title": "Gerar o boleto deste DARF?",
+   "text": "O Grana IR cria a cobrança. O dinheiro só sai quando você pagar o boleto no seu banco.",
+   "button": "Gerar boleto",
+   "lines": [["Mês", "referenceMonth", "month"], ["Forma de pagamento", "paymentMethod", {"bank-slip": "Boleto"}]],
+   "reads": [{"path": "/bff/income-tax/monthly", "lines": [["Valor", "monthlyIncomeTax.{referenceMonth}.charge.value", "money"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/charge",
+   "when": {"paymentMethod": "credit-card"},
+   "title": "Pagar este DARF no cartão?",
+   "text": "O cartão é cobrado agora, com a taxa do cartão já somada no valor.",
+   "button": "Pagar agora",
+   "lines": [["Mês", "referenceMonth", "month"], ["Forma de pagamento", "paymentMethod", {"credit-card": "Cartão de crédito"}]],
+   "reads": [{"path": "/bff/income-tax/monthly", "lines": [["Valor", "monthlyIncomeTax.{referenceMonth}.charge.creditCardFeeDetails.amountChargedWithFee", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/charge/request",
+   "title": "Pedir a cobrança deste mês?",
+   "text": "A equipe do Grana IR analisa o mês antes de liberar o pagamento. O pedido não cobra nada.",
+   "button": "Pedir cobrança",
+   "lines": [["Mês", "referenceMonth", "month"]]
+  },
+  {
+   "method": "POST",
+   "path": "/income-tax/optimization",
+   "title": "Atualizar o Otimizador?",
+   "text": "Nada é comprado ou vendido por aqui. As operações você faz na sua corretora.",
+   "button": "Confirmar",
+   "lines": [["Mês", "referenceMonth", "month"], ["O que muda", "action", {"start": "Guardar a sugestão deste mês", "complete": "Marcar as operações como feitas", "cancel": "Descartar a sugestão guardada"}]]
+  },
+  {
+   "method": "GET",
+   "path": "/darf-receipt/request/(?P<id>[0-9a-f]{24})",
+   "title": "Pedir o comprovante?",
+   "text": "O Grana IR avisa quando o comprovante deste DARF estiver pronto, em até 3 dias úteis.",
+   "button": "Pedir comprovante",
+   "hidden": ["path.id"]
+  },
+  {
+   "method": "DELETE",
+   "path": "/notifications/(?P<id>[0-9a-f]{24})",
+   "title": "Apagar este aviso?",
+   "text": "Ele some também do Grana IR.",
+   "button": "Apagar aviso",
+   "hidden": ["path.id"]
+  },
+  {
+   "method": "POST",
+   "path": "/tax-return/report",
+   "title": "Pedir o relatório da declaração?",
+   "text": "O relatório Copia & Cola vai para o seu e-mail. Se este ano ainda não foi liberado, o pedido usa 1 crédito, e ele não volta.",
+   "button": "Pedir relatório",
+   "lines": [["Ano da declaração", "reportSubmissionYear", "year"]],
+   "reads": [{"path": "/tax-returns", "lines": [["Créditos que você tem", "credits.balance", "number"]]}, {"path": "/user", "lines": [["Vai para", "email", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/tax-return/report/charge",
+   "when": {"paymentMethod": "pix"},
+   "title": "Gerar o Pix do crédito de declaração?",
+   "text": "O Grana IR cria a cobrança de 1 crédito. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "lines": [["Forma de pagamento", "paymentMethod", {"pix": "Pix"}]],
+   "reads": [{"path": "/user", "lines": [["Valor", "subscription.plan.properties.taxReturnCreditPrice", "money"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/tax-return/report/charge",
+   "when": {"paymentMethod": "credit-card"},
+   "title": "Comprar 1 crédito de declaração no cartão?",
+   "text": "O cartão é cobrado agora, em uma vez.",
+   "button": "Pagar agora",
+   "lines": [["Forma de pagamento", "paymentMethod", {"credit-card": "Cartão de crédito"}]],
+   "reads": [{"path": "/user", "lines": [["Valor", "subscription.plan.properties.taxReturnCreditPrice", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/subscribe",
+   "when": {"creditCardId": null},
+   "title": "Assinar este plano?",
+   "text": "O Grana IR gera um Pix. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/lead", "lines": [["Plano", "subscribe.[_id={planId}].display.shortName", "text"], ["Valor", "subscribe.[_id={planId}].price", "money"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/subscribe",
+   "title": "Assinar este plano?",
+   "text": "O cartão é cobrado agora. O plano se renova sozinho até você cancelar.",
+   "button": "Pagar agora",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/lead", "lines": [["Plano", "subscribe.[_id={planId}].display.shortName", "text"], ["Valor", "subscribe.[_id={planId}].price", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/renew",
+   "when": {"creditCardId": null},
+   "title": "Renovar o seu plano?",
+   "text": "O Grana IR gera um Pix. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "renew.plan.display.shortName", "text"], ["Valor", "renew.price", "money"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/renew",
+   "title": "Renovar o seu plano?",
+   "text": "O cartão é cobrado agora. O plano se renova sozinho até você cancelar.",
+   "button": "Pagar agora",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "renew.plan.display.shortName", "text"], ["Valor", "renew.price", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/upgrade",
+   "when": {"creditCardId": null},
+   "title": "Mudar para este plano?",
+   "text": "O Grana IR gera um Pix. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "upsell.[type=UPGRADE].plan.[_id={planId}].display.shortName", "text"], ["Valor", "upsell.[type=UPGRADE].price", "money"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/upgrade",
+   "title": "Mudar para este plano?",
+   "text": "O cartão é cobrado agora. O plano se renova sozinho até você cancelar.",
+   "button": "Pagar agora",
+   "lines": [["Parcelas", "installments", "number"]],
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "upsell.[type=UPGRADE].plan.[_id={planId}].display.shortName", "text"], ["Valor", "upsell.[type=UPGRADE].price", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/test-drive",
+   "when": {"creditCardId": null},
+   "title": "Experimentar este plano?",
+   "text": "O Grana IR gera um Pix. O dinheiro só sai quando você pagar o código no seu banco.",
+   "button": "Gerar Pix",
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "upsell.[type=TEST_DRIVE].plan.[_id={planId}].display.shortName", "text"], ["Valor", "upsell.[type=TEST_DRIVE].price", "money"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/subscriptions/test-drive",
+   "title": "Experimentar este plano?",
+   "text": "O cartão é cobrado agora. O plano se renova sozinho até você cancelar.",
+   "button": "Pagar agora",
+   "reads": [{"path": "/bff/subscriptions/actions/customer", "lines": [["Plano", "upsell.[type=TEST_DRIVE].plan.[_id={planId}].display.shortName", "text"], ["Valor", "upsell.[type=TEST_DRIVE].price", "money"]]}, {"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}],
+   "returns": ["invoiceId"]
+  },
+  {
+   "method": "POST",
+   "path": "/unsubscribe",
+   "title": "Cancelar a assinatura?",
+   "text": "O plano não se renova mais. Você continua com ele até o fim do período já pago.",
+   "button": "Cancelar assinatura",
+   "reads": [{"path": "/user", "lines": [["Plano", "subscription.plan.display.shortName", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/resubscribe",
+   "title": "Religar a renovação automática?",
+   "text": "No fim do período, o Grana IR cobra a renovação do plano.",
+   "button": "Religar",
+   "reads": [{"path": "/user", "lines": [["Plano", "subscription.plan.display.shortName", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/payment-info/update",
+   "title": "Salvar os dados de cobrança?",
+   "text": "Eles são usados nas próximas cobranças do Grana IR.",
+   "button": "Salvar",
+   "lines": [["Nome", "fullName", "text"], ["CEP", "address.zipCode", "text"], ["Rua", "address.street", "text"], ["Número", "address.number", "text"], ["Complemento", "address.complement", "text", "Sem complemento"], ["Bairro", "address.district", "text"], ["Cidade", "address.city", "text"], ["Estado", "address.state", "text"]]
+  },
+  {
+   "method": "POST",
+   "path": "/payment-info/set-preferred-payment-method",
+   "title": "Usar este cartão como preferido?",
+   "text": "Ele passa a ser a sua forma de pagamento preferida no Grana IR.",
+   "button": "Usar este cartão",
+   "lines": [["Forma de pagamento", "method", {"credit_card": "Cartão de crédito"}]],
+   "reads": [{"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/payment-info/remove-credit-card",
+   "title": "Remover este cartão?",
+   "text": "Ele sai da sua conta do Grana IR. Se for o da renovação automática, a próxima cobrança pode falhar.",
+   "button": "Remover cartão",
+   "reads": [{"path": "/payment-info", "lines": [["Cartão com final", "creditCards.[_id={creditCardId}].lastDigits", "text"]]}]
+  },
+  {
+   "method": "POST",
+   "path": "/api/external-manager-link/link\\?code=(?P<codigo>[A-Fa-f0-9]{6,12})",
+   "title": "Compartilhar com este escritório?",
+   "text": "Ele passa a ver a sua carteira, o IR mensal e a declaração, sem poder mudar nada. Você pode parar quando quiser.",
+   "button": "Compartilhar",
+   "lines": [["Código", "path.codigo", "text"]],
+   "reads": [{"path": "/api/external-manager-link/lookup?code={path.codigo}", "lines": [["Escritório", "officeName", "text"]]}]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/external-manager-link/unlink/(?P<codigo>[A-Fa-f0-9]{6,12})",
+   "title": "Parar de compartilhar?",
+   "text": "O escritório deixa de ver os seus dados do Grana IR.",
+   "button": "Parar de compartilhar",
+   "lines": [["Código", "path.codigo", "text"]],
+   "reads": [{"path": "/api/external-manager-link/status", "lines": [["Escritório", "consentData.[officeCode={path.codigo}].officeName", "text"]]}]
+  }
+ ]
+}

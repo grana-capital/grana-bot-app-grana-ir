@@ -18,6 +18,9 @@ URL = fake.serve(S)
 import load  # noqa: E402
 P = load.plugin()
 ASKED, SAID = [], []
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "grana_app", "oauth.json"), encoding="utf-8") as _f:
+    _o = json.load(_f)
+ROUTES = [("GET", r) for r in _o["read"]] + [tuple(x) for x in _o["free"]] + [(c["method"], c["path"]) for c in _o["confirm"]]
 
 
 def post(route, body, timeout=60):
@@ -34,6 +37,8 @@ def post(route, body, timeout=60):
         return 200, {"conectada": bool(S.token)}
     if not S.token:
         return 409, {"code": "not_connected"}
+    if not any(m == body["metodo"] and re.fullmatch(r, body["rota"]) for m, r in ROUTES):
+        return 403, {"code": "not_allowed"}
     data = json.dumps(body["corpo"]).encode() if "corpo" in body else None
     req = urllib.request.Request(URL + body["rota"], data=data, method=body["metodo"], headers={"Authorization": f"Bearer {S.token}", "Content-Type": "application/json"})
     try:
@@ -139,7 +144,7 @@ for route in (("POST", "/tax-return/pre-filled"), ("DELETE", "/tax-return/pre-fi
         code = ""
     except P.IrError as x:
         code = x.code
-    ok(f"bloqueado no código: {route[1]}", code == "not_allowed" and len(S.calls) == n)
+    ok(f"fora do oauth.json: {route[1]}", code == "not_allowed" and len(S.calls) == n)
 
 print("4b) pagar, com cobrança inventada")
 posts = lambda: [c[1] for c in S.calls if c[0] == "POST" and c[1].startswith("/income-tax/charge")]

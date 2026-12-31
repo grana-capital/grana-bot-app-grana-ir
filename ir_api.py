@@ -1,8 +1,8 @@
 """Grana IR API. The person authorizes the access on Grana IR's own screen, and Grana Bot keeps it: this plugin never sees a
 password or a token. It asks Grana Bot for a route and gets the answer.
 
-Only the routes in READ and WRITE are used, and Grana Bot has its own list. Creating a charge happens only from the page, after the
-person confirms: no tool of the bot reaches it. None of them spends a tax return credit.
+The routes, and what the person confirms before each write, are in grana_app/oauth.json. Grana Bot enforces the approved version of that file.
+Creating a charge happens only from the page, after the person confirms: no tool of the bot reaches it. None of them spends a tax return credit.
 """
 from __future__ import annotations
 
@@ -17,29 +17,6 @@ YEAR = r"20\d{2}"
 SETUP = "/api/engine/portfolio/selectable-year-initial-setup"
 OFFICE, OFFICE_CODE = "/api/external-manager-link", r"[A-Fa-f0-9]{6,12}"
 OID = r"[0-9a-f]{24}"
-READ = [("GET", r"/onboarding/status"), ("GET", r"/api/engine/statuses"), ("GET", r"/v2/portfolio"),
-        ("GET", r"/api/engine/portfolio/positions/current"), ("GET", r"/api/engine/portfolio/provisions/summary"),
-        ("GET", rf"/api/engine/portfolio/provisions/received/{MONTH}"), ("GET", r"/bff/income-tax/monthly"),
-        ("GET", rf"/bff/income-tax/events/{MONTH}"), ("GET", r"/tax-return"), ("GET", r"/tax-returns"),
-        ("POST", r"/invoice/list"),      # a POST that only reads, like the two B3 checks below
-        ("POST", r"/api/engine/onboarding-web-eligibility-check"), ("POST", r"/api/engine/b3/authorization-check"),
-        ("GET", SETUP), ("GET", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)\?year={YEAR}"),
-        ("GET", rf"/bff/income-tax/portfolio-cutoff-history\?year={YEAR}"),
-        ("GET", rf"/invoice/{OID}"), ("GET", r"/payment-info"), ("GET", rf"/darf-receipt/{OID}"),
-        ("GET", r"/user"), ("GET", rf"/tax-return/requirements\?submissionYears={YEAR}(?:,{YEAR}){{0,9}}"), ("GET", r"/tax-return/report-password"),
-        ("GET", r"/bff/subscriptions/actions/(?:customer|lead)"), ("GET", rf"{OFFICE}/status"), ("GET", rf"{OFFICE}/lookup\?code={OFFICE_CODE}"),
-        ("GET", r"/notifications\?limit=20(?:&status=(?:unread|read))?(?:&cursor=[A-Za-z0-9_%.-]{1,300})?")]
-# Grana Bot holds what changes the account until the person confirms on its own screen
-WRITE = [("POST", SETUP), ("POST", rf"{SETUP}/(?:positions-snapshot|loss|intermediate-positions)"),
-         ("POST", r"/bff/trigger-web-onboarding"), ("POST", r"/api/engine/portfolio/reconciliation/request-review"),
-         ("POST", r"/income-tax/charge/informed-payment"), ("DELETE", rf"/income-tax/charge/informed-payment/{MONTH}"),
-         ("GET", rf"/darf-receipt/request/{OID}"),      # a GET that writes
-         ("POST", r"/income-tax/charge"), ("POST", r"/income-tax/charge/request"), ("POST", r"/income-tax/optimization"),
-         ("POST", r"/tax-return/report"), ("POST", r"/tax-return/report/charge"),
-         ("POST", r"/subscriptions/(?:subscribe|renew|upgrade|test-drive)"), ("POST", r"/unsubscribe"), ("POST", r"/resubscribe"),
-         ("POST", r"/payment-info/(?:update|set-preferred-payment-method|remove-credit-card)"),
-         ("POST", rf"{OFFICE}/link\?code={OFFICE_CODE}"), ("DELETE", rf"{OFFICE}/unlink/{OFFICE_CODE}"),
-         ("PATCH", rf"/notifications/{OID}/(?:read|unread)"), ("POST", r"/notifications/read-all"), ("DELETE", rf"/notifications/{OID}")]
 
 
 class IrError(grana_kit.AppError):
@@ -82,11 +59,11 @@ class Api:
 
     def call(self, method: str, route: str, body=None):
         """The JSON of an allowed route. Never repeats a write."""
-        if not any(m == method and re.fullmatch(r, route) for m, r in READ + WRITE):
-            raise IrError("not_allowed", "Este app não faz isso no Grana IR.")
         st, r = self._ask({"metodo": method, "rota": route, **({} if body is None else {"corpo": body})})
         if r.get("code") == "not_connected":
             raise NotConnected()
+        if r.get("code") == "not_allowed":
+            raise IrError("not_allowed", "Este app não faz isso no Grana IR.")
         if r.get("code") == "needs_confirmation":
             raise IrError("needs_confirmation", "Falta você confirmar na tela.")
         if st != 200 or not isinstance(r.get("http"), int):
