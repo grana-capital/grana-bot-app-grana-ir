@@ -64,16 +64,9 @@ def ok(what, cond, got=""):
     print("ok", what)
 
 
-RPC, TOOLS = {}, {}
-
-
-class Ctx:
-    def register_rpc(self, name, fn): RPC[name] = lambda p=None: fn(p, session_id=None)
-    def register_skill(self, name, path, desc): ok("skill existe", Path(path).is_file())
-    def register_tool(self, name, handler, **k): TOOLS[name] = lambda **a: json.loads(handler(a))
-
-
-P.register(Ctx())
+HAVE = P.ir_api.grana_kit.offline(P)
+RPC, TOOLS = HAVE.services, {k: lambda _f=f, **a: json.loads(_f(a)) for k, f in HAVE.tools.items()}
+ok("skill existe", len(HAVE.skills) == 1, HAVE.skills)
 api, back = P.IR.api, fake.back
 manifest = json.loads(Path(load.ROOT, "grana_app/app.json").read_text())
 ok("tudo o que o manifesto declara existe", {x["name"] if isinstance(x, dict) else x for x in manifest["services"] + manifest["actions"]} <= set(RPC))
@@ -353,7 +346,7 @@ ok("arquivo privado", FILE.stat().st_mode & 0o77 == 0)
 
 print("6) acesso")
 ROUTER["down"] = True
-ok("Grana Bot fora do ar não vira conta desconectada", RPC["taxes"]()["error"]["code"] == "unreachable" and TOOLS["ir_status"]()["error"]["code"] == "unreachable")
+ok("Grana Bot fora do ar não vira conta desconectada", RPC["taxes"]()["error"]["code"] == "unreachable" and TOOLS["ir_status"]()["code"] == "unreachable")
 ROUTER["down"] = False
 ok("todo pedido leva só app, rota e corpo", all(r == "apps_oauth" and set(b) <= {"app", "metodo", "rota", "corpo", "estado"} and b["app"] == manifest["id"] for r, b in ASKED))
 S.token = ""
